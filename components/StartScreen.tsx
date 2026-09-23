@@ -16,7 +16,7 @@ interface Props {
 }
 
 /** The fictional example, drawn by the same renderer as the real posts. It carries the burned-in "fictional" tag. */
-const EXAMPLE_SPEC: GraphicSpec = { brief: BriefSchema.parse(RIVERSIDE_EXAMPLE), photo: null, fictional: true };
+const EXAMPLE_SPEC: GraphicSpec = { brief: BriefSchema.parse(RIVERSIDE_EXAMPLE), photo: null, fictional: true, layout: "scoreline" };
 
 export const DESCRIBE_PLACEHOLDER = "We drew 2–2 with Oakfield. Sam and Priya scored. Next game Saturday at home vs Hillside.";
 
@@ -45,6 +45,7 @@ export default function StartScreen({ onMake, onFillIn, onExample }: Props) {
             }}
           >
             <h1 className="display">Make your matchday posts</h1>
+            <p className="start__sub">Type what happened. You get a feed post, a story and a caption to check.</p>
             <div className="field start__club">
               <label htmlFor="start-club">Your club</label>
               <input id="start-club" value={club} onChange={(e) => setClub(e.target.value)} maxLength={60} autoComplete="organization" />

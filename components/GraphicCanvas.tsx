@@ -59,7 +59,8 @@ export default function GraphicCanvas({ canvasRef, width, height, label, drawKey
     const ctx = canvasRef.current?.getContext("2d");
     if (!ctx) return;
     const { draw: d, onRendered: done, fonts: f } = latest.current;
-    done?.(d(ctx), f.settled, f.loaded);
+    const regions = d(ctx); // draw first: an optional call would skip evaluating its arguments
+    done?.(regions, f.settled, f.loaded);
   };
 
   // Build animation. Declared before the normal draw so the first frame isn't overwritten.
@@ -86,7 +87,9 @@ export default function GraphicCanvas({ canvasRef, width, height, label, drawKey
     return () => {
       cancelAnimationFrame(frame);
       if (animating.current) {
+        // Interrupted (unmount, or React re-running effects): finish the graphic, and let a re-run play it again.
         animating.current = false;
+        played.current = 0;
         drawFull();
       }
     };

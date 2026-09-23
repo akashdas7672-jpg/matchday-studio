@@ -299,7 +299,9 @@ export default function Page() {
     storyRendered: rendered.story,
     briefValid: Boolean(liveBrief),
   };
-  const title = empty ? null : `${previewBrief.clubName} ${previewBrief.clubScore}–${previewBrief.opponentScore} ${previewBrief.opponent}`;
+  const match = empty
+    ? null
+    : { club: previewBrief.clubName, opponent: previewBrief.opponent, clubScore: previewBrief.clubScore, opponentScore: previewBrief.opponentScore };
   const goToCopy = () => {
     setView("copy");
     if (!pack) recheck();
@@ -325,7 +327,7 @@ export default function Page() {
       <a className="skip" href="#stage-panel">
         Skip to your posts
       </a>
-      <Toolbar title={title} fictional={!empty && previewBrief.demo} primary={primary} onStartOver={startBlank} />
+      <Toolbar match={match} fictional={!empty && previewBrief.demo} primary={primary} onStartOver={startBlank} />
       <main className={`main ${empty ? "main--empty" : ""}`}>
         <Stage
           view={view}
@@ -410,15 +412,20 @@ export default function Page() {
           onClose={() => setInspectorOpen(false)}
           onStartBlank={startBlank}
         />
-        {!empty && (
-        <nav className="bottombar" aria-label="Preview or edit">
-          <button type="button" className={`btn ${inspectorOpen ? "btn--ghost" : ""}`} aria-pressed={!inspectorOpen} onClick={() => setInspectorOpen(false)}>
-            Preview
-          </button>
-          <button type="button" className={`btn ${inspectorOpen ? "" : "btn--ghost"}`} aria-pressed={inspectorOpen} onClick={() => setInspectorOpen(true)}>
-            Edit details
-          </button>
-        </nav>
+        {/* Phones: the form is a bottom sheet over the graphic; tapping outside it closes it. */}
+        <div className="scrim" data-open={inspectorOpen} aria-hidden="true" onClick={() => setInspectorOpen(false)} />
+        {/* Phones: a sticky bar with the one primary action. The Check the facts sheet has its own. */}
+        {!empty && !(view === "copy" && showReview) && (
+          <nav className="bottombar" aria-label="Actions">
+            <button type="button" className="btn btn--ghost btn--touch" aria-expanded={inspectorOpen} onClick={() => setInspectorOpen(true)}>
+              Edit details
+            </button>
+            {primary && (
+              <button type="button" className="btn btn--primary btn--touch" onClick={primary.onClick}>
+                {primary.short ?? primary.label}
+              </button>
+            )}
+          </nav>
         )}
       </main>
       <ExportTray

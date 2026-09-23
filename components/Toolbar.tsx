@@ -9,28 +9,44 @@ export interface PrimaryAction {
   onClick: () => void;
 }
 
+export interface MatchLine {
+  club: string;
+  opponent: string;
+  clubScore: number;
+  opponentScore: number;
+}
+
 interface Props {
-  /** "Riverside Athletic 2–1 Harbourside Rovers", or null before anything is loaded. */
-  title: string | null;
+  /** The current match, shown as a scoreboard; null on the start screen. */
+  match: MatchLine | null;
   fictional: boolean;
   primary: PrimaryAction | null;
   onStartOver: () => void;
 }
 
-export default function Toolbar({ title, fictional, primary, onStartOver }: Props) {
+export default function Toolbar({ match, fictional, primary, onStartOver }: Props) {
   return (
-    <header className="toolbar">
-      <div className="wordmark">Matchday Studio</div>
-      <div className="toolbar__status">
-        {title && <strong>{title}</strong>}
-        {fictional && <span className="quiet-tag">Fictional example</span>}
+    <header className={`toolbar ${match ? "" : "toolbar--start"}`}>
+      <div className="wordmark">
+        <span className="wordmark__stripe" aria-hidden="true" />
+        Matchday Studio
       </div>
+      {match && (
+        <div className="scoreboard" aria-label={`${match.club} ${match.clubScore}–${match.opponentScore} ${match.opponent}`}>
+          <span className="scoreboard__team">{match.club}</span>
+          <span className="scoreboard__score" aria-hidden="true">
+            <b>{match.clubScore}</b>
+            <b>{match.opponentScore}</b>
+          </span>
+          <span className="scoreboard__team">{match.opponent}</span>
+          {fictional && <span className="quiet-tag">Fictional example</span>}
+        </div>
+      )}
       <div className="toolbar__actions">
-        {title && <StartOver className="toolbar__desktop-only" onConfirm={onStartOver} />}
+        {match && <StartOver className="toolbar__desktop-only" onConfirm={onStartOver} />}
         {primary && (
-          <button type="button" className="btn btn--primary" onClick={primary.onClick}>
-            <span className="label-long">{primary.label}</span>
-            <span className="label-short">{primary.short ?? primary.label}</span>
+          <button type="button" className="btn btn--primary toolbar__primary" onClick={primary.onClick}>
+            {primary.label}
           </button>
         )}
       </div>

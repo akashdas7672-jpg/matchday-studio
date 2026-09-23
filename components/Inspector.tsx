@@ -191,6 +191,7 @@ export default function Inspector({
         }}
       >
         <div className="inspector__head">
+          <span className="sheet-handle" aria-hidden="true" />
           <span className="display">Match details</span>
           <button type="button" className="btn btn--ghost btn--touch inspector__close" onClick={onClose} aria-label="Done, back to preview">
             Done

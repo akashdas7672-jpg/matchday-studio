@@ -88,8 +88,11 @@ export default function Stage({
 
   const active: Which = view === "story" ? "story" : "result";
   const dims = DIMS[active];
-  const pad = vp.w < 600 ? 24 : 48;
-  const fitScale = vp.w && vp.h ? Math.min((vp.w - pad) / dims.w, (vp.h - pad) / dims.h, 1) : 0.3;
+  // Matches the viewport's CSS padding, which leaves room above and below for the stage notes.
+  const phone = vp.w < 600;
+  const padX = phone ? 24 : 64;
+  const padY = phone ? 88 : 112;
+  const fitScale = vp.w && vp.h ? Math.min((vp.w - padX) / dims.w, (vp.h - padY) / dims.h, 1) : 0.3;
   // Phones always fit (the actual-size toggle is hidden there).
   const full = zoom === "full" && vp.w > 600;
   const scale = full ? 1 : fitScale;
@@ -149,7 +152,7 @@ export default function Stage({
                 {notice}
               </p>
             )}
-            {view === "copy" && <div className="sheet">{children}</div>}
+            {view === "copy" && <div className="sheet paper">{children}</div>}
             {/* Canvases stay mounted on the Caption tab so downloads always work. */}
             <div hidden={view === "copy"} style={{ display: view === "copy" ? "none" : "contents" }}>
               <div className="artframe" key={buildNonce} data-build={buildNonce ? "true" : undefined} style={{ width: frameW, height: frameH }}>

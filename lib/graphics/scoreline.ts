@@ -264,14 +264,14 @@ export function drawScorelineStory(ctx: CanvasRenderingContext2D, spec: GraphicS
   // All three moments, numbered. Heights are measured first so a hidden layer never shifts the rest.
   const x = margin + 56;
   const maxWidth = contentW - 56;
-  let y = 1064;
+  let y = 1060;
   const tops = brief.notes.map((note) => {
     const top = y;
-    y += momentHeight(ctx, note, maxWidth, 2, [30, 20]) + 22;
+    y += momentHeight(ctx, note, maxWidth, 2, [34, 22]) + 22;
     return top;
   });
   layer(ctx, spec.build, "scorers", () => {
-    brief.notes.forEach((note, i) => drawMoment(ctx, t, note, x, tops[i], maxWidth, 2, [30, 20], String(i + 1)));
+    brief.notes.forEach((note, i) => drawMoment(ctx, t, note, x, tops[i], maxWidth, 2, [34, 22], String(i + 1)));
   });
   brief.notes.forEach((_, i) => regions.push({ field: `notes.${i}`, label: `Edit note ${i + 1}`, x: margin, y: tops[i] - 6, w: contentW, h: (tops[i + 1] ?? y) - tops[i] }));
 

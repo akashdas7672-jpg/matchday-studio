@@ -150,7 +150,11 @@ export default function ReviewPanel({
         <tbody>
           <Row row="result" label="Result">
             <span className="score">
-              {brief.clubName} {brief.clubScore}–{brief.opponentScore} {brief.opponent}
+              {brief.clubName}{" "}
+              <span className="nowrap">
+                {brief.clubScore}–{brief.opponentScore}
+              </span>{" "}
+              {brief.opponent}
             </span>
             <div className="muted">
               {RESULT_WORD[kind].toLowerCase()} · {brief.homeAway}

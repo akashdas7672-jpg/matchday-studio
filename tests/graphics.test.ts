@@ -169,3 +169,14 @@ describe("build animation layers", () => {
     expect(a.texts).toEqual(b.texts);
   });
 });
+
+describe("scoreline story with the longest notes", () => {
+  it("still ends the next game above the sponsor strip", () => {
+    const long = "Harbourside took the lead in the first half from a corner that was flicked on at the near post and turned in from close range.";
+    const { ctx } = mockContext();
+    const regions = drawStoryGraphic(ctx, { brief: makeBrief({ notes: [long, long, long] }), photo: null, fictional: false, layout: "scoreline" });
+    const next = regions.find((r) => r.field === "nextFixture.opponent")!;
+    const strip = regions.find((r) => r.field === "sponsorWording")!;
+    expect(next.y + next.h).toBeLessThanOrEqual(strip.y);
+  });
+});
