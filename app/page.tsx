@@ -13,6 +13,7 @@ import { localIsoToday } from "@/lib/dates";
 import { describedForm, parseMatchDescription } from "@/lib/describe";
 import { factGuard } from "@/lib/factGuard";
 import { draftBrief, parseForm, toForm, type FormState } from "@/lib/form";
+import type { Layout } from "@/lib/graphics/common";
 import { slug } from "@/lib/format";
 import { BLANK_BRIEF } from "@/lib/sample";
 import { GenerateErrorSchema, GenerateResponseSchema, PackCopySchema, describeCopyIssues, type Brief, type Pack, type PackCopy } from "@/lib/schemas";
@@ -49,6 +50,8 @@ export default function Page() {
   // Set by "Make my post": fields the reader left blank or wants checked, and the one-line summary.
   const [flags, setFlags] = useState<Record<string, Flag>>({});
   const [describeNote, setDescribeNote] = useState<string | null>(null);
+  const [layout, setLayout] = useState<Layout>("scoreline");
+  const [buildNonce, setBuildNonce] = useState(0);
 
   const resultRef = useRef<HTMLCanvasElement | null>(null);
   const storyRef = useRef<HTMLCanvasElement | null>(null);
@@ -78,7 +81,7 @@ export default function Page() {
   const liveBrief = parsed.brief; // current form as a brief, if valid
   const previewBrief = useMemo<Brief>(() => liveBrief ?? draftBrief(form), [liveBrief, form]);
   const photoUsed = photo?.permissionConfirmed ? photo.image : null;
-  const spec = useMemo(() => ({ brief: previewBrief, photo: photoUsed, fictional: previewBrief.demo }), [previewBrief, photoUsed]);
+  const spec = useMemo(() => ({ brief: previewBrief, photo: photoUsed, fictional: previewBrief.demo, layout }), [previewBrief, photoUsed, layout]);
   const edited = Boolean(pack && copy && JSON.stringify(copy) !== JSON.stringify(pack.copy));
   // Copy is stale when the checked facts no longer match the form, including when the form is currently incomplete.
   const stale = Boolean(pack && brief && (!liveBrief || JSON.stringify(liveBrief) !== JSON.stringify(brief)));
@@ -98,6 +101,7 @@ export default function Page() {
     setStatuses({});
     setFlags({});
     setDescribeNote(null);
+    setBuildNonce(0);
   };
   const confirmReplaceEdits = () =>
     !edited || window.confirm("You have edited the copy by hand. This will replace those edits. Continue?");
@@ -141,6 +145,7 @@ export default function Page() {
       : "We couldn't pick out any details from that. Fill them in under Match details.";
     setDescribeNote(note);
     setAnnouncement(note);
+    setBuildNonce(Date.now()); // the graphic builds in: score, then scorers, then next game
     // Open the group with the first highlighted field. On phones the form stays closed so the graphic shows first.
     const first = FIELD_ORDER.find((k) => next[k]);
     if (first) setFocusRequest({ field: first, nonce: Date.now() });
@@ -344,6 +349,9 @@ export default function Page() {
           onDescribe={describeMatch}
           isDraft={!liveBrief}
           notice={Object.keys(flags).length ? describeNote : null}
+          layout={layout}
+          onLayout={setLayout}
+          buildNonce={buildNonce}
         >
           {showReview ? (
             <ReviewPanel

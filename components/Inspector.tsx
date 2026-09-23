@@ -165,7 +165,6 @@ export default function Inspector({
     fixture: form.nextFixture.opponent.trim() ? `v ${form.nextFixture.opponent.trim()}` : "Not filled in yet",
     brand: form.sponsorName?.trim() || form.sponsorWording?.trim() ? `Sponsor: ${form.sponsorName?.trim() || "wording only"}` : "Optional",
   };
-  const ORDER: Group[] = ["facts", "story", "fixture", "brand"];
   const groupHead = (group: Group, title: string) => {
     const n = errorCountIn(group);
     const c = flagCountIn(group);
@@ -179,16 +178,6 @@ export default function Inspector({
       </button>
     );
   };
-  /** Quiet "continue" at the end of a group, so the form reads as short steps. */
-  const next = (group: Group, label: string) => {
-    const following = ORDER[ORDER.indexOf(group) + 1];
-    return (
-      <button type="button" className="linkbtn group__next" onClick={() => setOpenGroup(following)}>
-        {label}
-      </button>
-    );
-  };
-
   return (
     <FocusScope asChild trapped={mobileOpen} loop={mobileOpen} onMountAutoFocus={(e) => e.preventDefault()}>
       <aside
@@ -256,7 +245,6 @@ export default function Inspector({
               <input {...f("venue")} value={form.venue} onChange={(e) => set("venue", e.target.value)} maxLength={80} />
               {err("venue")}
             </div>
-            {next("facts", "Next: what happened")}
           </div>
         </div>
 
@@ -282,7 +270,6 @@ export default function Inspector({
                 {err(`notes.${i}`)}
               </div>
             ))}
-            {next("story", "Next: the next game")}
           </div>
         </div>
 
@@ -321,7 +308,6 @@ export default function Inspector({
               <input {...f("nextFixture.venue")} value={form.nextFixture.venue} onChange={(e) => setNext("venue", e.target.value)} maxLength={80} />
               {err("nextFixture.venue")}
             </div>
-            {next("fixture", "Optional: sponsor, colours, photo")}
           </div>
         </div>
 

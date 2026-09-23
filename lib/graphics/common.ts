@@ -4,12 +4,42 @@ import { PALETTE, inkOn, luminance } from "./text";
 
 export type Ctx = CanvasRenderingContext2D;
 
+/** Two composition families, both drawn from the same facts. */
+export type Layout = "classic" | "scoreline";
+
+/** The parts of a graphic that "build" in after Make my post, in order. */
+export type BuildLayer = "score" | "scorers" | "next";
+export type BuildProgress = Record<BuildLayer, number>;
+
 export interface GraphicSpec {
   brief: Brief;
   /** Permissioned adult-player photo, already decoded. Never leaves the browser. */
   photo?: CanvasImageSource | null;
   /** Burn a small "fictional example" tag into the graphic. */
   fictional: boolean;
+  /** Composition family. Defaults to classic. */
+  layout?: Layout;
+  /**
+   * Preview-only build animation: 0 hides a layer, 1 draws it normally.
+   * Omitted (always, for exports) means every layer is drawn in full.
+   */
+  build?: BuildProgress | null;
+}
+
+/**
+ * Draw one build layer. At full progress (and whenever no build is running)
+ * this is exactly `draw()`, so exported pixels never depend on the animation.
+ * Part-way through, the layer fades in and rises into place.
+ */
+export function layer(ctx: Ctx, build: BuildProgress | null | undefined, key: BuildLayer, draw: () => void) {
+  const p = build ? Math.max(0, Math.min(1, build[key])) : 1;
+  if (p >= 1) return draw();
+  if (p <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = p;
+  ctx.translate(0, Math.round((1 - p) * 36));
+  draw();
+  ctx.restore();
 }
 
 /** An editable area of the artwork, in canvas pixels, mapped to an inspector field. */

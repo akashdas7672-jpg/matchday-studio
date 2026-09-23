@@ -6,9 +6,11 @@ import {
   drawTracked,
   fictionalTag,
   hexWithAlpha,
+  layer,
   roundRect,
   themeFor,
 } from "./common";
+import { drawScorelineResult } from "./scoreline";
 import { BODY, DISPLAY, fitName, fitSingleLine, fontString, type NameFit } from "./text";
 
 export { hexWithAlpha };
@@ -22,6 +24,7 @@ export const RESULT_H = 1350;
  * permissioned photo is supplied. Returns the editable regions.
  */
 export function drawResultGraphic(ctx: CanvasRenderingContext2D, spec: GraphicSpec): Region[] {
+  if (spec.layout === "scoreline") return drawScorelineResult(ctx, spec);
   const { brief, photo } = spec;
   const t = themeFor(brief);
   const W = RESULT_W;
@@ -74,12 +77,14 @@ export function drawResultGraphic(ctx: CanvasRenderingContext2D, spec: GraphicSp
     regions.push({ field: "clubName", label: "Edit club name", x: margin, y: 800 - club.height, w: contentW, h: club.height + 12 });
 
     const score = fitSingleLine(ctx, `${brief.clubScore}  ${brief.opponentScore}`, { family: DISPLAY, weight: 900, maxWidth: contentW, maxSize: 300, minSize: 160 });
-    ctx.font = fontString(900, score.size, DISPLAY);
-    ctx.textBaseline = "middle";
     const scoreY = 955;
-    ctx.fillText(score.text, W / 2, scoreY);
-    drawScoreBar(ctx, t.accentOnPrimary, W / 2, scoreY, score.size, ctx.measureText("  ").width);
-    ctx.textBaseline = "alphabetic";
+    layer(ctx, spec.build, "score", () => {
+      ctx.font = fontString(900, score.size, DISPLAY);
+      ctx.textBaseline = "middle";
+      ctx.fillText(score.text, W / 2, scoreY);
+      drawScoreBar(ctx, t.accentOnPrimary, W / 2, scoreY, score.size, ctx.measureText("  ").width);
+      ctx.textBaseline = "alphabetic";
+    });
     regions.push({ field: "clubScore", label: "Edit score", x: W / 2 - score.width / 2 - 20, y: scoreY - score.size * 0.42, w: score.width + 40, h: score.size * 0.84 });
 
     const opp = fitName(ctx, brief.opponent.toUpperCase(), { family: DISPLAY, weight: 900, maxWidth: contentW, maxSize: 78, singleMin: 52, twoLineMax: 56, minSize: 34 });
@@ -87,7 +92,7 @@ export function drawResultGraphic(ctx: CanvasRenderingContext2D, spec: GraphicSp
     drawNameBlock(ctx, opp, W / 2, 1140 - (opp.lines.length > 1 ? 0 : 0), true);
     regions.push({ field: "opponent", label: "Edit opponent", x: margin, y: 1140 - opp.size, w: contentW, h: opp.height + 12 });
 
-    drawChip(ctx, t.chip, t.chipInk, RESULT_WORD[kind], W / 2, 1168, 40, 58);
+    layer(ctx, spec.build, "score", () => drawChip(ctx, t.chip, t.chipInk, RESULT_WORD[kind], W / 2, 1168, 40, 58));
     ctx.fillStyle = t.ink;
     const venue = fitSingleLine(ctx, brief.venue, { family: BODY, weight: 500, maxWidth: contentW, maxSize: 26, minSize: 18 });
     ctx.font = fontString(500, venue.size, BODY);
@@ -118,12 +123,14 @@ export function drawResultGraphic(ctx: CanvasRenderingContext2D, spec: GraphicSp
     regions.push({ field: "clubName", label: "Edit club name", x: margin, y: 340 - club.height, w: contentW, h: club.height + 14 });
 
     const score = fitSingleLine(ctx, `${brief.clubScore}  ${brief.opponentScore}`, { family: DISPLAY, weight: 900, maxWidth: contentW, maxSize: 560, minSize: 220 });
-    ctx.font = fontString(900, score.size, DISPLAY);
-    ctx.textBaseline = "middle";
     const scoreY = 640;
-    ctx.fillText(score.text, W / 2, scoreY);
-    drawScoreBar(ctx, t.accentOnPrimary, W / 2, scoreY, score.size, ctx.measureText("  ").width);
-    ctx.textBaseline = "alphabetic";
+    layer(ctx, spec.build, "score", () => {
+      ctx.font = fontString(900, score.size, DISPLAY);
+      ctx.textBaseline = "middle";
+      ctx.fillText(score.text, W / 2, scoreY);
+      drawScoreBar(ctx, t.accentOnPrimary, W / 2, scoreY, score.size, ctx.measureText("  ").width);
+      ctx.textBaseline = "alphabetic";
+    });
     regions.push({ field: "clubScore", label: "Edit score", x: W / 2 - score.width / 2 - 20, y: scoreY - score.size * 0.42, w: score.width + 40, h: score.size * 0.84 });
 
     const opp = fitName(ctx, brief.opponent.toUpperCase(), { family: DISPLAY, weight: 900, maxWidth: contentW, maxSize: 116, singleMin: 64, twoLineMax: 76, minSize: 40 });
@@ -133,7 +140,7 @@ export function drawResultGraphic(ctx: CanvasRenderingContext2D, spec: GraphicSp
     regions.push({ field: "opponent", label: "Edit opponent", x: margin, y: 960 - opp.size, w: contentW, h: opp.height + 14 });
 
     const chipY = Math.max(1000, oppBottom + 30);
-    drawChip(ctx, t.chip, t.chipInk, RESULT_WORD[kind], W / 2, chipY, 44, 64);
+    layer(ctx, spec.build, "score", () => drawChip(ctx, t.chip, t.chipInk, RESULT_WORD[kind], W / 2, chipY, 44, 64));
 
     // Venue sits a fixed distance below the chip so wrapped names never collide with it.
     const venueY = chipY + 64 + 46;

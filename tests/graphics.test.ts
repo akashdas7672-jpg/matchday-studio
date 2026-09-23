@@ -101,3 +101,71 @@ describe("artwork renderers", () => {
     expect(texts).toContain("0  0");
   });
 });
+
+describe("scoreline style", () => {
+  it("draws the same facts on the feed post, plus the first moment and the next game", () => {
+    const { ctx, texts } = mockContext();
+    const b = makeBrief();
+    const regions = drawResultGraphic(ctx, { brief: b, photo: null, fictional: true, layout: "scoreline" });
+    expect(texts).toEqual(expect.arrayContaining(["RIVERSIDE ATHLETIC", "HARBOURSIDE ROVERS", "2", "1", "WIN", "Proudly supported by Bramley's Bakery", "FICTIONAL EXAMPLE · NOT A REAL RESULT"]));
+    expect(texts.join(" ")).toContain("AT OAKFIELD TOWN");
+    expect(fields(regions)).toEqual(expect.arrayContaining(["clubName", "opponent", "clubScore", "opponentScore", "venue", "matchDate", "notes.0", "nextFixture.opponent", "sponsorWording"]));
+    for (const r of regions) {
+      expect(r.x).toBeGreaterThanOrEqual(0);
+      expect(r.y).toBeGreaterThanOrEqual(0);
+      expect(r.x + r.w).toBeLessThanOrEqual(RESULT_W + 1);
+      expect(r.y + r.h).toBeLessThanOrEqual(RESULT_H + 1);
+    }
+  });
+
+  it("keeps the story's facts inside the safe area", () => {
+    const { ctx, texts } = mockContext();
+    const b = makeBrief();
+    const regions = drawStoryGraphic(ctx, { brief: b, photo: null, fictional: false, layout: "scoreline" });
+    const joined = texts.join(" ");
+    for (const n of b.notes) expect(joined).toContain(n.split(" ")[0]);
+    for (const r of regions.filter((r) => r.field !== "photo")) {
+      expect(r.y).toBeGreaterThanOrEqual(250 - 40);
+      expect(r.y + r.h).toBeLessThanOrEqual(1620);
+    }
+  });
+
+  it("handles a 0-0 draw, a defeat, long names and a photo without throwing", () => {
+    const fakePhoto = { width: 1200, height: 800 } as unknown as CanvasImageSource;
+    for (const overrides of [
+      { clubScore: 0, opponentScore: 0 },
+      { clubScore: 1, opponentScore: 4, clubName: "Riverside Athletic Community Football Club Reserves 2nd XI" },
+    ]) {
+      const { ctx, texts } = mockContext();
+      drawResultGraphic(ctx, { brief: makeBrief(overrides), photo: fakePhoto, fictional: false, layout: "scoreline" });
+      drawStoryGraphic(ctx, { brief: makeBrief(overrides), photo: fakePhoto, fictional: false, layout: "scoreline" });
+      expect(texts).toContain(overrides.clubScore === 0 ? "DRAW" : "DEFEAT");
+    }
+  });
+});
+
+describe("build animation layers", () => {
+  const hidden = { score: 0, scorers: 0, next: 0 };
+  it("hides the score, the moments and the next game until their layer builds in, in both styles", () => {
+    for (const layout of ["classic", "scoreline"] as const) {
+      const { ctx, texts } = mockContext();
+      const regions = drawStoryGraphic(ctx, { brief: makeBrief(), photo: null, fictional: false, layout, build: hidden });
+      const joined = texts.join(" ");
+      expect(texts).not.toContain("WIN");
+      expect(joined).not.toContain("Priya");
+      expect(joined).not.toContain("OAKFIELD TOWN");
+      // Names and the header are the base the rest builds onto.
+      expect(texts).toContain("RIVERSIDE ATHLETIC");
+      // Regions (and so layout) do not depend on the animation.
+      const full = mockContext();
+      expect(drawStoryGraphic(full.ctx, { brief: makeBrief(), photo: null, fictional: false, layout })).toEqual(regions);
+    }
+  });
+  it("draws everything once every layer is complete", () => {
+    const a = mockContext();
+    const b = mockContext();
+    drawResultGraphic(a.ctx, { brief: makeBrief(), photo: null, fictional: false, layout: "scoreline", build: { score: 1, scorers: 1, next: 1 } });
+    drawResultGraphic(b.ctx, { brief: makeBrief(), photo: null, fictional: false, layout: "scoreline" });
+    expect(a.texts).toEqual(b.texts);
+  });
+});

@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import * as Tabs from "@radix-ui/react-tabs";
-import type { GraphicSpec, Region } from "@/lib/graphics/common";
+import type { GraphicSpec, Layout, Region } from "@/lib/graphics/common";
 import { RESULT_H, RESULT_W, drawResultGraphic } from "@/lib/graphics/result";
 import { STORY_H, STORY_W, drawStoryGraphic } from "@/lib/graphics/story";
 import GraphicCanvas from "./GraphicCanvas";
@@ -30,6 +30,10 @@ interface Props {
   isDraft: boolean;
   /** One line after "Make my post", e.g. "We filled in 6 details. Check the highlighted ones." */
   notice?: string | null;
+  layout: Layout;
+  onLayout: (layout: Layout) => void;
+  /** Changes when the graphic should build in (after Make my post). */
+  buildNonce: number;
   children?: ReactNode;
 }
 
@@ -37,6 +41,9 @@ const DIMS: Record<Which, { w: number; h: number }> = {
   result: { w: RESULT_W, h: RESULT_H },
   story: { w: STORY_W, h: STORY_H },
 };
+
+const LAYOUT_NAME: Record<Layout, string> = { scoreline: "Scoreline", classic: "Classic" };
+const OTHER: Record<Layout, Layout> = { scoreline: "classic", classic: "scoreline" };
 
 const TABS: Array<[View, string, string]> = [
   ["result", "Feed post", "Post"],
@@ -60,6 +67,9 @@ export default function Stage({
   onDescribe,
   isDraft,
   notice,
+  layout,
+  onLayout,
+  buildNonce,
   children,
 }: Props) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
@@ -90,7 +100,7 @@ export default function Stage({
     if (zoom === "full" && viewportRef.current) viewportRef.current.scrollTo({ top: 0, left: 0 });
   }, [zoom, view]);
 
-  const drawKey = spec ? JSON.stringify(spec.brief) + "|" + (spec.photo ? "photo" : "nophoto") + "|" + spec.fictional : "none";
+  const drawKey = spec ? JSON.stringify(spec.brief) + "|" + (spec.photo ? "photo" : "nophoto") + "|" + spec.fictional + "|" + spec.layout : "none";
 
   if (empty || !spec) {
     return <StartScreen onMake={onDescribe} onFillIn={onCreate} onExample={onTryExample} />;
@@ -109,14 +119,26 @@ export default function Stage({
             ))}
           </Tabs.List>
           {view !== "copy" && (
-            <button
-              type="button"
-              className="btn btn--quiet btn--sm strip__zoom"
-              aria-pressed={zoom === "full"}
-              onClick={() => onZoom(zoom === "full" ? "fit" : "full")}
-            >
-              {zoom === "full" ? "Fit to screen" : "Actual size"}
-            </button>
+            <div className="strip__tools">
+              <button
+                type="button"
+                className="stylebtn"
+                aria-label={`Style: ${LAYOUT_NAME[layout]}. Switch to ${LAYOUT_NAME[OTHER[layout]]}`}
+                title={`Switch to ${LAYOUT_NAME[OTHER[layout]]}`}
+                onClick={() => onLayout(OTHER[layout])}
+              >
+                <span className="stylebtn__label">Style</span>
+                <span className="stylebtn__value">{LAYOUT_NAME[layout]}</span>
+              </button>
+              <button
+                type="button"
+                className="btn btn--quiet btn--sm strip__zoom"
+                aria-pressed={zoom === "full"}
+                onClick={() => onZoom(zoom === "full" ? "fit" : "full")}
+              >
+                {zoom === "full" ? "Fit to screen" : "Actual size"}
+              </button>
+            </div>
           )}
         </div>
 
@@ -130,7 +152,7 @@ export default function Stage({
             {view === "copy" && <div className="sheet">{children}</div>}
             {/* Canvases stay mounted on the Caption tab so downloads always work. */}
             <div hidden={view === "copy"} style={{ display: view === "copy" ? "none" : "contents" }}>
-              <div className="artframe" style={{ width: frameW, height: frameH }}>
+              <div className="artframe" key={buildNonce} data-build={buildNonce ? "true" : undefined} style={{ width: frameW, height: frameH }}>
                 {(["result", "story"] as Which[]).map((which) => (
                   <div key={which} className="art" data-active={which === active} aria-hidden={which !== active}>
                     <GraphicCanvas
@@ -143,7 +165,8 @@ export default function Stage({
                           : `Story image with the score, three match notes and the next game for ${spec.brief.clubName}`
                       }
                       drawKey={drawKey}
-                      draw={(ctx) => (which === "result" ? drawResultGraphic(ctx, spec) : drawStoryGraphic(ctx, spec))}
+                      buildNonce={buildNonce}
+                      draw={(ctx, build) => (which === "result" ? drawResultGraphic(ctx, { ...spec, build }) : drawStoryGraphic(ctx, { ...spec, build }))}
                       onRendered={(r, settled, loaded) => {
                         setRegions((prev) => (JSON.stringify(prev[which]) === JSON.stringify(r) ? prev : { ...prev, [which]: r }));
                         onRendered(which, settled, loaded);
