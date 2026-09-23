@@ -18,7 +18,7 @@ An artwork-first editing workspace that borrows the hierarchy of independent foo
 ```
 Mobile (< 900px): toolbar, output strip, full-width stage, bottom bar with Preview / Edit. Edit opens the inspector as a full-screen panel with a 44px close control.
 
-Empty state: the stage shows an outlined frame labelled "No artwork yet" with two choices: **Try a fictional match** and **Create my match**. Nothing pretends to be a finished result.
+Start screen: the headline, a **Your club** field, a **What happened?** box, one primary button (**Make my post**) and two links (**Fill in the details myself**, **See an example**), next to a live render of the fictional example labelled "Example" (with its burned-in fictional tag). Nothing pretends to be the user's own result.
 
 ## Signature moment
 Result ↔ Story reframes the same match. The frame animates its aspect ratio (180ms) while the incoming composition fades in (180ms, 0.985 → 1 scale). Output strip, zoom and inspector do not move. Each composition is laid out for its ratio: the story uses the vertical room for the three match notes and the next fixture; the result puts everything on the score.
@@ -59,7 +59,7 @@ The chrome uses the tokens above. The artwork uses the club's chosen background 
 150–220ms only; `prefers-reduced-motion` collapses to near-zero. Meaningful loading (fonts, live generation), error (validation, API), empty and export-started states. No fake delays.
 
 ## Simplification rules (2026-09-23)
-- One primary (yellow) button per screen: Start with my match → Next: write the post → Write the post → Download.
+- One primary (yellow) button per screen: Make my post → Next: write the post → Write the post → Download.
 - Hide what isn't needed yet: the form is hidden on the start screen; one form group open at a time with summaries; edit tools appear only after an edit.
 - Warnings appear only when something is wrong, next to the thing that is wrong. No "all clear" panels.
 - Plain English in the UI: no internal terms such as brief, fixture, schema, guard, provenance, CTA.

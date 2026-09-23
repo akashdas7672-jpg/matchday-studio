@@ -110,7 +110,7 @@ export default function Page() {
   };
   // Start over is confirmed in place by the toolbar / inspector control, so no popup here.
   const startBlank = () => {
-    setAnnouncement("Match cleared. Start with your match or try the example.");
+    setAnnouncement("Match cleared. Describe your match or see an example.");
     applySession(clearSession(currentSession()));
     setStarted(false);
     setView("result");

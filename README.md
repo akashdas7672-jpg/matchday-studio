@@ -4,7 +4,7 @@ A local Next.js app that turns a **checked match brief** into an **editable publ
 
 **Workflow:** describe the match in a sentence (or fill in the details) → the images update as you type → check the facts → write the post → edit → download.
 
-The screen shows one next step at a time (Start with my match → Next: write the post → Write the post → Download). See [DESIGN.md](DESIGN.md) for the visual system.
+The screen shows one next step at a time (Make my post → Next: write the post → Write the post → Download). See [DESIGN.md](DESIGN.md) for the visual system.
 
 **Outputs**
 

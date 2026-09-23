@@ -14,7 +14,7 @@ It is single-user, single-session and local. It is not a scheduling tool, a CMS 
 
 ### Working (verified in a browser)
 
-- **Full flow without AI:** enter match details → images update live → check the facts → write the post from built-in templates → edit → download. No API key needed. One primary button per step: Start with my match → Next: write the post → Write the post → Download.
+- **Full flow without AI:** enter match details → images update live → check the facts → write the post from built-in templates → edit → download. No API key needed. One primary button per step: Make my post → Next: write the post → Write the post → Download.
 - **Two graphics** drawn on canvas at export size (1080×1350 result, 1080×1920 story). Preview and downloaded PNG are the same pixels; I decoded the exported bytes to confirm dimensions and content. Deterministic layouts, long names wrap to two lines, optional photo composition with consent gate, club colours applied to artwork only.
 - **Template-written text** (caption, voiceover script, next game post) from deterministic templates that respond to every input.
 - **Pre-generation checks:** final-score contradictions block; in-game scores ("1-0 down at half-time") pass; impossible scores block; dates and clock times are masked so they are never read as scores; instruction-like text in notes is flagged and always treated as data; real calendar-date validation (30 February is rejected).
@@ -60,7 +60,7 @@ It is single-user, single-session and local. It is not a scheduling tool, a CMS 
 
 ## 4. The core user flow
 
-1. **Open the app.** A headline, one sentence, **Start with my match** (primary) and **Try a fictional example**. The form stays hidden until you choose. `/?example=1` deep-links to the example for recordings.
+1. **Open the app.** A headline, a **Your club** field, a **What happened?** box, **Make my post** (primary), and links to **Fill in the details myself** or **See an example**. The form stays hidden until you choose. `/?example=1` deep-links to the example for recordings.
 2. **Fill in Match details.** Four groups (Result, What happened, Next game, and the optional Sponsor, colours & photo), one open at a time with "Next: …" links between them. The feed image redraws as you type. While details are missing, placeholders are drawn and a small note says so. Clicking part of the image opens the matching field.
 3. **Look at Feed post and Story** in the tabs. Same match, recomposed for each format. On desktop, an Actual size toggle shows the image at 100%.
 4. **Press Next: write the post.** If details are missing you get a list with links to each field. Otherwise **Check the facts**: a table of exactly what the post will be written from. Any contradiction appears in the row it concerns, and a blocking one disables writing. Then tick "These facts are correct."
