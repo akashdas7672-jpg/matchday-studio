@@ -1,6 +1,11 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { RESULT_H, RESULT_W, drawResultGraphic } from "@/lib/graphics/result";
+import type { GraphicSpec } from "@/lib/graphics/common";
+import { RIVERSIDE_EXAMPLE } from "@/lib/sample";
+import { BriefSchema } from "@/lib/schemas";
+import GraphicCanvas from "./GraphicCanvas";
 
 interface Props {
   /** Read the description and go straight to the graphic. */
@@ -10,6 +15,9 @@ interface Props {
   onExample: () => void;
 }
 
+/** The fictional example, drawn by the same renderer as the real posts. It carries the burned-in "fictional" tag. */
+const EXAMPLE_SPEC: GraphicSpec = { brief: BriefSchema.parse(RIVERSIDE_EXAMPLE), photo: null, fictional: true };
+
 export const DESCRIBE_PLACEHOLDER = "We drew 2–2 with Oakfield. Sam and Priya scored. Next game Saturday at home vs Hillside.";
 
 export default function StartScreen({ onMake, onFillIn, onExample }: Props) {
@@ -17,6 +25,7 @@ export default function StartScreen({ onMake, onFillIn, onExample }: Props) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const textRef = useRef<HTMLTextAreaElement | null>(null);
+  const exampleRef = useRef<HTMLCanvasElement | null>(null);
 
   return (
     <section className="stage stage--empty" aria-label="Start">
@@ -74,6 +83,19 @@ export default function StartScreen({ onMake, onFillIn, onExample }: Props) {
               </button>
             </div>
           </form>
+          <figure className="start__example">
+            <div className="start__art">
+              <GraphicCanvas
+                canvasRef={exampleRef}
+                width={RESULT_W}
+                height={RESULT_H}
+                label="Example feed post for a fictional match: Riverside Athletic 2–1 Harbourside Rovers"
+                drawKey="start-example"
+                draw={(ctx) => drawResultGraphic(ctx, EXAMPLE_SPEC)}
+              />
+            </div>
+            <figcaption>Example</figcaption>
+          </figure>
         </div>
       </div>
     </section>
