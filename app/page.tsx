@@ -52,6 +52,17 @@ export default function Page() {
   const [describeNote, setDescribeNote] = useState<string | null>(null);
   const [layout, setLayout] = useState<Layout>("scoreline");
   const [buildNonce, setBuildNonce] = useState(0);
+  // Brief visible confirmation for things that happened (saved, copied, written). Announced too.
+  const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
+  const showToast = (text: string) => {
+    setToast({ id: Date.now(), text });
+    setAnnouncement(text);
+  };
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 2600);
+    return () => clearTimeout(t);
+  }, [toast]);
 
   const resultRef = useRef<HTMLCanvasElement | null>(null);
   const storyRef = useRef<HTMLCanvasElement | null>(null);
@@ -229,6 +240,7 @@ export default function Page() {
       setPack(next);
       setCopy(next.copy);
       setReviewing(false);
+      showToast("Post written. Read it through before you post.");
       setStatuses((s) => ({ ...s, text: undefined }));
     } catch (e) {
       setGenError(e instanceof Error ? e.message : "Writing failed. Please try again.");
@@ -264,6 +276,7 @@ export default function Page() {
       if (!text) return;
       saveBlob(new Blob([text], { type: "text/plain;charset=utf-8" }), `${clubSlug}-copy-pack.txt`);
       setStatuses((s) => ({ ...s, text: `Downloaded at ${stamp()}` }));
+      showToast("Caption and script saved");
       return;
     }
     const canvas = key === "result" ? resultRef.current : storyRef.current;
@@ -278,6 +291,7 @@ export default function Page() {
       }
       saveBlob(blob, key === "result" ? `${clubSlug}-result-1080x1350.png` : `${clubSlug}-story-1080x1920.png`);
       setStatuses((s) => ({ ...s, [key]: `Downloaded at ${stamp()}` }));
+      showToast(key === "result" ? "Feed post image saved" : "Story image saved");
     }, "image/png");
   };
   const copyAll = async () => {
@@ -286,6 +300,7 @@ export default function Page() {
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
+      showToast("Caption and script copied");
       setTimeout(() => setCopied(false), 1800);
     } catch {
       setStatuses((s) => ({ ...s, text: "Copying was blocked by the browser. Use Download instead." }));
@@ -440,6 +455,11 @@ export default function Page() {
         onCopyText={copyAll}
         copied={copied}
       />
+      {toast && (
+        <div className="toast" key={toast.id} aria-hidden="true">
+          {toast.text}
+        </div>
+      )}
     </div>
   );
 }

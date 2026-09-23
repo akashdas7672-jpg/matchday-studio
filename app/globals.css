@@ -78,6 +78,7 @@
   --z-sheet: 15;
   --z-tray: 20;
   --z-skip: 30;
+  --z-toast: 40;
 
   color-scheme: dark;
 }
@@ -1187,6 +1188,14 @@ p {
   color: var(--danger);
   background: var(--danger-bg);
 }
+.notice--error strong {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  margin-bottom: 4px;
+}
 .notice--warning {
   border-left-color: var(--warn);
   color: var(--warn);
@@ -1194,6 +1203,31 @@ p {
 }
 .notice--muted {
   color: var(--text-2);
+}
+
+/* Loading: the shape of the three text boxes that are on their way. */
+.skeleton {
+  display: grid;
+  gap: 12px;
+  margin-top: 20px;
+}
+.skeleton span {
+  display: block;
+  height: 72px;
+  border-radius: var(--r-control);
+  background: linear-gradient(90deg, var(--surface-2) 0%, var(--surface-3) 40%, var(--surface-2) 80%) 0 0 / 300% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+.skeleton span:first-child {
+  height: 132px;
+}
+.skeleton span:last-child {
+  height: 48px;
+}
+@keyframes shimmer {
+  to {
+    background-position: -150% 0;
+  }
 }
 
 /* ---------- Caption editor ---------- */
@@ -1355,6 +1389,42 @@ details.more[open] > summary::before {
   font-size: 13px;
   display: block;
 }
+/* Success: "Downloaded at 21:04" becomes a stamped confirmation. */
+.export-row .ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  margin-top: 6px;
+  padding: 3px 10px 3px 4px;
+  border-radius: 999px;
+  background: rgba(126, 226, 160, 0.12);
+  color: var(--ok);
+  font-weight: 700;
+  animation: stamp 360ms var(--ease-out) both;
+}
+.export-row .ok::before {
+  content: "✓";
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--ok);
+  color: var(--night);
+  font-size: 12px;
+  font-weight: 900;
+}
+@keyframes stamp {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
 .export-row .warn {
   color: var(--warn);
   font-weight: 600;
@@ -1362,6 +1432,55 @@ details.more[open] > summary::before {
 .export-row__buttons {
   display: grid;
   gap: 6px;
+}
+
+/* Toast: a brief, visible confirmation. Screen readers get the same text from the status region. */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: var(--z-toast);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px 10px 10px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+  font-size: 14px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  transform: translateX(-50%);
+  animation: toast 2600ms var(--ease-out) both;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.toast::before {
+  content: "✓";
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent-ink);
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 900;
+}
+@keyframes toast {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 16px) scale(0.96);
+  }
+  10%,
+  85% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
 }
 
 /* ---------- Phone ---------- */
@@ -1531,6 +1650,9 @@ details.more[open] > summary::before {
   .stage__note {
     bottom: 8px;
   }
+  .toast {
+    bottom: calc(var(--bottombar-h) + 16px);
+  }
   /* Check the facts on a phone: the sheet's own action row is the sticky bar. */
   .sheet {
     padding: 20px 16px 0;
@@ -1613,5 +1735,9 @@ details.more[open] > summary::before {
     animation: none;
     border-right-color: currentColor;
     opacity: 0.6;
+  }
+  .skeleton span,
+  .toast {
+    animation: none;
   }
 }

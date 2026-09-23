@@ -205,9 +205,10 @@ export default function ReviewPanel({
       </label>
 
       {error && (
-        <p className="notice notice--error" role="alert">
-          {error}
-        </p>
+        <div className="notice notice--error" role="alert">
+          <strong>Couldn&apos;t write the post</strong>
+          <p>{error}</p>
+        </div>
       )}
 
       <div className="actions">
@@ -225,6 +226,14 @@ export default function ReviewPanel({
           </button>
         )}
       </div>
+
+      {loading && (
+        <div className="skeleton" aria-hidden="true">
+          <span />
+          <span />
+          <span />
+        </div>
+      )}
 
       <div className="fineprint">
         {liveAvailable ? (
