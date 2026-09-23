@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import type { Brief } from "@/lib/schemas";
 import type { Finding } from "@/lib/checks";
 import { fixtureLine, longDate, RESULT_WORD, resultKind, sponsorLine } from "@/lib/format";
@@ -15,7 +15,7 @@ export interface LiveStatus {
 
 interface Props {
   brief: Brief | null;
-  /** Field keys that are still invalid, when the brief cannot be parsed. */
+  /** Fields that are still invalid, when the details cannot be parsed yet. */
   incomplete: Array<{ field: string; message: string }>;
   findings: Finding[];
   checked: boolean;
@@ -29,29 +29,42 @@ interface Props {
   onGenerate: () => void;
   onFocusField: (field: string) => void;
   hasExistingPack: boolean;
-  /** True when the current copy has manual edits that generating would replace. */
+  /** True when the current text has manual edits that writing again would replace. */
   edited: boolean;
-  /** Return to the existing copy without generating. */
+  /** Return to the existing text without writing again. */
   onKeepCopy?: () => void;
+  /** Skip writing and go straight to downloading the images. */
+  onDownloadImages: () => void;
 }
 
 const FIELD_LABELS: Record<string, string> = {
-  clubName: "Club name",
+  clubName: "Your club",
   opponent: "Opponent",
-  clubScore: "Club score",
-  opponentScore: "Opponent score",
-  matchDate: "Match date",
-  venue: "Venue",
-  "notes.0": "Note 1",
-  "notes.1": "Note 2",
-  "notes.2": "Note 3",
-  "nextFixture.opponent": "Next opponent",
-  "nextFixture.date": "Next fixture date",
-  "nextFixture.time": "Kick-off time",
-  "nextFixture.venue": "Next venue",
+  clubScore: "Your club's score",
+  opponentScore: "Opponent's score",
+  matchDate: "Date",
+  venue: "Ground",
+  "notes.0": "Moment 1",
+  "notes.1": "Moment 2",
+  "notes.2": "Moment 3",
+  "nextFixture.opponent": "Next game: opponent",
+  "nextFixture.date": "Next game: date",
+  "nextFixture.time": "Next game: kick-off",
+  "nextFixture.venue": "Next game: ground",
   "colours.primary": "Background colour",
-  "colours.accent": "Accent colour",
+  "colours.accent": "Highlight colour",
 };
+
+/** Which table row a finding belongs to, so it can be shown next to the fact it is about. */
+function rowFor(field: string): string {
+  if (["clubName", "opponent", "clubScore", "opponentScore", "homeAway"].includes(field)) return "result";
+  if (field === "matchDate") return "date";
+  if (field === "venue") return "venue";
+  if (field.startsWith("notes.")) return field;
+  if (field.startsWith("nextFixture.")) return "next";
+  if (field.startsWith("sponsor")) return "sponsor";
+  return "other";
+}
 
 export default function ReviewPanel({
   brief,
@@ -70,202 +83,176 @@ export default function ReviewPanel({
   hasExistingPack,
   edited,
   onKeepCopy,
+  onDownloadImages,
 }: Props) {
   const id = useId();
-  const errors = findings.filter((f) => f.level === "error");
-  const warnings = findings.filter((f) => f.level === "warning");
-  const liveBlocked = mode === "live" && liveStatus !== null && !liveStatus.liveConfigured;
-  const canGenerate = Boolean(brief) && checked && errors.length === 0 && !loading && !liveBlocked;
 
   if (!brief) {
     return (
       <>
-        <div className="sheet__head">
-          <h2>Check the facts</h2>
-        </div>
-        <p className="help">Copy is generated from checked facts only. A few required fields are still missing.</p>
-        <div className="notice notice--info">
-          <strong>Complete these first</strong>
-          <ul>
-            {incomplete.map((i) => (
-              <li key={i.field}>
-                <button type="button" className="btn btn--quiet btn--sm" onClick={() => onFocusField(i.field)} style={{ padding: 0, minHeight: 28 }}>
-                  {FIELD_LABELS[i.field] ?? i.field}
-                </button>{" "}
-                <span style={{ color: "var(--ink-2)" }}>{i.message}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <h2>A few details are missing</h2>
+        <p className="help">The caption is written only from your match details. Fill these in first:</p>
+        <ul className="missing">
+          {incomplete.map((i) => (
+            <li key={i.field}>
+              <button type="button" className="linkbtn" onClick={() => onFocusField(i.field)}>
+                {FIELD_LABELS[i.field] ?? i.field}
+              </button>{" "}
+              <span className="muted">{i.message}</span>
+            </li>
+          ))}
+        </ul>
       </>
     );
   }
 
+  const blocking = findings.some((f) => f.level === "error");
+  const liveAvailable = Boolean(liveStatus?.liveConfigured);
+  const canGenerate = checked && !blocking && !loading && (mode === "sample" || liveAvailable);
+  const byRow = (row: string) => findings.filter((f) => rowFor(f.field) === row);
+  const other = byRow("other");
+
+  const Row = ({ row, label, children }: { row: string; label: string; children: ReactNode }) => {
+    const here = byRow(row);
+    return (
+      <tr className={here.some((f) => f.level === "error") ? "row--error" : here.length ? "row--warn" : undefined}>
+        <th scope="row">{label}</th>
+        <td>
+          {children}
+          {here.map((f, i) => (
+            <p key={i} className={`inline-issue ${f.level === "error" ? "inline-issue--error" : ""}`} role={f.level === "error" ? "alert" : undefined}>
+              {f.message}{" "}
+              <button type="button" className="linkbtn" onClick={() => onFocusField(f.field)}>
+                Edit
+              </button>
+            </p>
+          ))}
+        </td>
+      </tr>
+    );
+  };
+
   const kind = resultKind(brief.clubScore, brief.opponentScore);
+  const primaryLabel = loading
+    ? "Writing…"
+    : hasExistingPack && edited
+      ? "Replace my edits and rewrite"
+      : mode === "live"
+        ? "Write the post with AI"
+        : "Write the post";
+
   return (
     <>
-      <div className="sheet__head">
-        <h2>{hasExistingPack ? "Re-check the facts" : "Check the facts"}</h2>
-        <span className="tagline">
-          <span className="dot" /> Nothing is generated until you confirm
-        </span>
-      </div>
-      <p className="help">
-        Everything below is used exactly as written. Scores, dates and sponsor spelling in the copy are tied to these values.
-        {hasExistingPack ? " Generating again replaces the current copy." : ""}
-      </p>
+      <h2>Check the facts</h2>
+      <p className="help">The caption and script are written only from these facts.</p>
 
       <table className="facts">
         <tbody>
-          <tr>
-            <th scope="row">Result</th>
-            <td>
-              <span className="score">
-                {brief.clubName} {brief.clubScore}–{brief.opponentScore} {brief.opponent}
-              </span>
-              <div>
-                {RESULT_WORD[kind]} · {brief.homeAway === "home" ? "Home" : "Away"}
-              </div>
-            </td>
-          </tr>
-          <tr>
-            <th scope="row">Date</th>
-            <td>{longDate(brief.matchDate)}</td>
-          </tr>
-          <tr>
-            <th scope="row">Venue</th>
-            <td>{brief.venue}</td>
-          </tr>
+          <Row row="result" label="Result">
+            <span className="score">
+              {brief.clubName} {brief.clubScore}–{brief.opponentScore} {brief.opponent}
+            </span>
+            <div className="muted">
+              {RESULT_WORD[kind].toLowerCase()} · {brief.homeAway}
+            </div>
+          </Row>
+          <Row row="date" label="Date">
+            {longDate(brief.matchDate)}
+          </Row>
+          <Row row="venue" label="Ground">
+            {brief.venue}
+          </Row>
           {brief.notes.map((n, i) => (
-            <tr key={i}>
-              <th scope="row">Note {i + 1}</th>
-              <td>{n}</td>
-            </tr>
+            <Row key={i} row={`notes.${i}`} label={`Moment ${i + 1}`}>
+              {n}
+            </Row>
           ))}
-          <tr>
-            <th scope="row">Next fixture</th>
-            <td>{fixtureLine(brief)}</td>
-          </tr>
-          <tr>
-            <th scope="row">Sponsor</th>
-            <td>{sponsorLine(brief) || <em>None supplied, so no sponsor will be mentioned</em>}</td>
-          </tr>
-          <tr>
-            <th scope="row">Photo</th>
-            <td>{photoUsed ? "Permissioned photo on artwork (never sent to the AI)" : "No photo: typography-led artwork"}</td>
-          </tr>
+          <Row row="next" label="Next game">
+            {fixtureLine(brief)}
+          </Row>
+          <Row row="sponsor" label="Sponsor">
+            {sponsorLine(brief) || <span className="muted">None</span>}
+          </Row>
+          {photoUsed && (
+            <Row row="photo" label="Photo">
+              On the images only
+            </Row>
+          )}
         </tbody>
       </table>
 
-      {errors.length > 0 && (
-        <div className="notice notice--error" role="alert">
-          <strong>Fix before generating</strong>
-          <ul>
-            {errors.map((f, i) => (
-              <li key={i}>
-                {f.message}{" "}
-                <button type="button" className="btn btn--quiet btn--sm" style={{ padding: 0, minHeight: 24, color: "inherit", textDecoration: "underline" }} onClick={() => onFocusField(f.field)}>
-                  Edit
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {warnings.length > 0 && (
+      {other.length > 0 && (
         <div className="notice notice--warning" role="status">
-          <strong>Worth a second look</strong>
-          <ul>
-            {warnings.map((f, i) => (
-              <li key={i}>{f.message}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {errors.length === 0 && warnings.length === 0 && (
-        <p className="notice notice--success" role="status">
-          No contradictions found between the score and your notes. These checks are heuristic; they do not confirm the notes are true.
-        </p>
-      )}
-
-      <label className="check">
-        <input type="checkbox" checked={checked} onChange={(e) => onChecked(e.target.checked)} />
-        <span>I have checked these facts against the match record and they are correct.</span>
-      </label>
-
-      <h3>Copy generation</h3>
-      <div className="mode" role="radiogroup" aria-label="Generation mode">
-        <label>
-          <input type="radio" name={`${id}-mode`} value="sample" checked={mode === "sample"} onChange={() => onMode("sample")} />
-          <div>
-            <strong>Sample mode</strong>
-            <span>Deterministic templates built from your brief. No AI, no API key, no cost.</span>
-          </div>
-        </label>
-        <label>
-          <input type="radio" name={`${id}-mode`} value="live" checked={mode === "live"} onChange={() => onMode("live")} />
-          <div>
-            <strong>Live AI</strong>
-            <span>
-              Sends the brief to the Anthropic API for copy only. Artwork is always drawn locally.
-              {liveStatus ? (liveStatus.liveConfigured ? ` Model: ${liveStatus.model}.` : " Not configured on this server.") : " Checking…"}
-            </span>
-          </div>
-        </label>
-      </div>
-
-      {mode === "live" && (
-        <div className="disclosure" role="region" aria-label="What is sent to the AI provider">
-          <strong>Sent to Anthropic when you press Generate</strong>
-          <ul>
-            {DATA_SENT_TO_PROVIDER.map((d) => (
-              <li key={d}>{d}</li>
-            ))}
-          </ul>
-          <strong>Never sent</strong>
-          <ul>
-            {DATA_NOT_SENT.map((d) => (
-              <li key={d}>{d}</li>
-            ))}
-          </ul>
-          <p style={{ margin: "4px 0 0" }}>
-            Live calls use the API key configured on this server and are billed to that Anthropic Console account, separately from Claude Code or Claude.ai access. Output is checked against your facts and rejected if it invents numbers, quotes or sponsor claims. Nothing is posted anywhere.
-          </p>
-          {liveBlocked && (
-            <p className="notice notice--warning" role="status" style={{ marginBottom: 0 }}>
-              Live AI is not configured. Add <code>ANTHROPIC_API_KEY</code> to <code>.env.local</code> and restart the dev server, or use Sample mode.
-            </p>
-          )}
+          {other.map((f, i) => (
+            <p key={i}>{f.message}</p>
+          ))}
         </div>
       )}
 
       {hasExistingPack && edited && (
-        <div className="notice notice--warning" role="status">
-          <strong>You have edited the copy by hand</strong>
-          Generating again replaces those edits. Keep your copy if you only came here to look.
-        </div>
+        <p className="inline-issue" role="status">
+          You&apos;ve edited the caption. Writing it again will replace your edits.
+        </p>
       )}
 
+      <label className="check check--confirm">
+        <input type="checkbox" checked={checked} onChange={(e) => onChecked(e.target.checked)} />
+        <span>These facts are correct.</span>
+      </label>
+
       {error && (
-        <div className="notice notice--error" role="alert">
-          <strong>Generation failed</strong>
+        <p className="notice notice--error" role="alert">
           {error}
-        </div>
+        </p>
       )}
 
       <div className="actions">
         <button type="button" className="btn btn--primary btn--touch" disabled={!canGenerate} onClick={onGenerate} aria-busy={loading}>
           {loading && <span className="spinner" aria-hidden="true" />}
-          {loading
-            ? "Generating…"
-            : `${hasExistingPack && edited ? "Replace edits: generate" : "Generate copy"} ${mode === "live" ? "with Live AI (billed)" : "(sample mode)"}`}
+          {primaryLabel}
         </button>
-        {onKeepCopy && (
-          <button type="button" className="btn btn--ghost btn--touch" onClick={onKeepCopy}>
-            Keep current copy
+        {onKeepCopy ? (
+          <button type="button" className="btn btn--quiet btn--touch" onClick={onKeepCopy}>
+            Keep my current version
+          </button>
+        ) : (
+          <button type="button" className="btn btn--quiet btn--touch" onClick={onDownloadImages}>
+            Just download the images
           </button>
         )}
-        {!checked && <span style={{ color: "var(--ink-2)", fontSize: 13 }}>Tick the confirmation to enable generation.</span>}
+      </div>
+
+      <div className="fineprint">
+        {liveAvailable ? (
+          <>
+            <label className="check">
+              <input type="checkbox" name={`${id}-ai`} checked={mode === "live"} onChange={(e) => onMode(e.target.checked ? "live" : "sample")} />
+              <span>Write with AI instead of templates</span>
+            </label>
+            {mode === "live" && (
+              <>
+                <p>Billed to your Anthropic account each time. Sends the facts above, never the photo.</p>
+                <details>
+                  <summary>What is sent</summary>
+                  <p>Sent:</p>
+                  <ul>
+                    {DATA_SENT_TO_PROVIDER.map((d) => (
+                      <li key={d}>{d}</li>
+                    ))}
+                  </ul>
+                  <p>Never sent:</p>
+                  <ul>
+                    {DATA_NOT_SENT.map((d) => (
+                      <li key={d}>{d}</li>
+                    ))}
+                  </ul>
+                </details>
+              </>
+            )}
+          </>
+        ) : (
+          <p>Written from built-in templates, free. AI writing isn&apos;t set up.</p>
+        )}
       </div>
     </>
   );

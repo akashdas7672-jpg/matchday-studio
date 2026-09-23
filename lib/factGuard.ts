@@ -93,14 +93,14 @@ export function factGuard(brief: Brief, copy: PackCopy): GuardResult {
   const score = scoreline(brief);
   const scoreVariants = [score, score.replace("-", "–"), score.replace("-", " - "), score.replace("-", " – ")];
   if (!scoreVariants.some((v) => copy.caption.includes(v))) {
-    problems.push(`Caption does not contain the scoreline ${score}.`);
+    problems.push(`The caption doesn't include the score ${score}.`);
   }
   // Reversed scoreline (opponent first) is a classic slip.
   if (brief.clubScore !== brief.opponentScore) {
     const reversed = `${brief.opponentScore}-${brief.clubScore}`;
     const reversedVariants = [reversed, reversed.replace("-", "–")];
     if (reversedVariants.some((v) => all.includes(v))) {
-      problems.push(`Copy contains the reversed scoreline ${reversed}; the club score must come first.`);
+      problems.push(`The text has the score reversed as ${reversed}. Put your club's score first.`);
     }
   }
 
@@ -109,36 +109,36 @@ export function factGuard(brief: Brief, copy: PackCopy): GuardResult {
   const unexpected = [...numberTokens(all)].filter((n) => !allowed.has(n));
   if (unexpected.length) {
     problems.push(
-      `Copy includes numbers that are not in the brief: ${unexpected.join(", ")}. Statistics and figures must come from your notes.`,
+      `The text includes numbers that aren't in your match details: ${unexpected.join(", ")}. Any figures must come from your moments.`,
     );
   }
 
   // 3. No quotations.
   if (QUOTE.test(all)) {
-    problems.push("Copy contains a quotation. Quotes are never generated; add one to a note if you have permission to use it.");
+    problems.push("The text contains a quotation. Only use quotes you have permission for, and add them to a moment.");
   }
 
   // 4. Statistics vocabulary must originate in the brief.
   for (const term of STATS_VOCAB) {
     if (allLower.includes(term) && !inputLower.includes(term)) {
-      problems.push(`Copy mentions "${term}" but your brief does not.`);
+      problems.push(`The text mentions "${term}", which isn't in your match details.`);
     }
   }
 
   // 5. Sponsor spelling and wording are tied to inputs.
   if (brief.sponsorName && !copy.caption.includes(brief.sponsorName)) {
-    problems.push(`Sponsor "${brief.sponsorName}" is missing or misspelt in the caption.`);
+    problems.push(`The sponsor "${brief.sponsorName}" is missing or misspelt in the caption.`);
   }
   if (brief.sponsorWording && !copy.caption.includes(brief.sponsorWording)) {
-    problems.push("The required sponsor wording does not appear verbatim in the caption.");
+    problems.push("The caption doesn't include the sponsor wording exactly as required.");
   }
   if (!brief.sponsorName && /\b(sponsor|sponsored|proudly supported)\b/i.test(all)) {
-    problems.push("Copy mentions a sponsor but no approved sponsor was supplied.");
+    problems.push("The text mentions a sponsor, but you haven't added one.");
   }
 
   // 6. Names: club and opponent must be spelt as entered.
-  if (!all.includes(brief.clubName)) problems.push(`Club name "${brief.clubName}" is missing or altered.`);
-  if (!all.includes(brief.opponent)) problems.push(`Opponent "${brief.opponent}" is missing or altered.`);
+  if (!all.includes(brief.clubName)) problems.push(`Your club name "${brief.clubName}" is missing or changed.`);
+  if (!all.includes(brief.opponent)) problems.push(`The opponent "${brief.opponent}" is missing or changed.`);
 
   return { ok: problems.length === 0, problems };
 }

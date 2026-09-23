@@ -11,26 +11,26 @@ export function buildCopyPackText(
 ): string {
   const source =
     pack.source === "live-ai"
-      ? `Live AI output (Anthropic model: ${pack.model ?? "unknown"})`
-      : "Sample mode: deterministic template output (no AI used)";
+      ? `AI (Anthropic model ${pack.model ?? "unknown"})`
+      : "Built-in templates, no AI used";
   const lines = [
-    "MATCHDAY STUDIO: COPY PACK",
-    "===========================",
-    `Source: ${source}${edited ? ", edited by hand before export" : ""}`,
-    `Generated: ${pack.generatedAt}`,
+    "MATCHDAY STUDIO: CAPTION & SCRIPT",
+    "=================================",
+    `Written by: ${source}${edited ? ", edited by hand before export" : ""}`,
+    `Written at: ${pack.generatedAt}`,
     edited
       ? currentCheckProblems.length
-        ? `Consistency check on this edited text: ${currentCheckProblems.length} issue(s): ${currentCheckProblems.join(" ")}`
-        : "Consistency check on this edited text: passed (heuristic: checks numbers, quotes, stats words and spelling against the brief; does not confirm the copy is true)"
-      : "Consistency check: generated output passed (heuristic: does not confirm the copy is true)",
+        ? `Automatic checks on your edited text: ${currentCheckProblems.length} issue(s): ${currentCheckProblems.join(" ")}`
+        : "Automatic checks on your edited text: passed (they compare numbers, quotes, statistics words and spelling with your facts; passing does not confirm the copy is true)"
+      : "Automatic checks: passed (passing does not confirm the copy is true)",
     brief.demo ? "NOTE: This pack uses FICTIONAL example data (Riverside Athletic). No real people, clubs, sponsors or results." : "",
     "",
-    "FACTS (as validated)",
-    "--------------------",
+    "FACTS (as checked)",
+    "------------------",
     `${brief.clubName} ${scoreline(brief)} ${brief.opponent} (${brief.homeAway})`,
     `${longDate(brief.matchDate)} · ${brief.venue}`,
-    ...brief.notes.map((n, i) => `Note ${i + 1}: ${n}`),
-    `Next fixture: ${fixtureLine(brief)}`,
+    ...brief.notes.map((n, i) => `Moment ${i + 1}: ${n}`),
+    `Next game: ${fixtureLine(brief)}`,
     brief.sponsorName ? `Sponsor: ${brief.sponsorName}` : "Sponsor: none",
     brief.sponsorWording ? `Sponsor wording: ${brief.sponsorWording}` : "",
     "",
@@ -38,18 +38,18 @@ export function buildCopyPackText(
     "-------",
     copy.caption,
     "",
-    "VOICEOVER (~30s)",
-    "----------------",
+    "VOICEOVER SCRIPT (~30s)",
+    "-----------------------",
     copy.voiceover,
     "",
-    "NEXT FIXTURE CALL TO ACTION",
-    "---------------------------",
+    "NEXT GAME POST",
+    "--------------",
     copy.cta,
     "",
-    "GRAPHICS",
+    "IMAGES",
     "--------",
-    "Result graphic: 1080 x 1350 PNG (download separately)",
-    "Story graphic: 1080 x 1920 PNG (download separately)",
+    "Feed post image: 1080 x 1350 PNG (download separately)",
+    "Story image: 1080 x 1920 PNG (download separately)",
     "",
   ];
   return lines.filter((l) => l !== undefined).join("\n").replace(/\n{3,}/g, "\n\n");

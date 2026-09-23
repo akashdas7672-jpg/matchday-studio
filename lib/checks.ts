@@ -86,14 +86,14 @@ export function scoreContradictions(brief: Brief): Finding[] {
     const after = note.slice(m.index + m.raw.length, m.index + m.raw.length + 35);
     const window = `${before} ${after}`;
     const field = `notes.${m.note}`;
-    const label = `Note ${m.note + 1}`;
+    const label = `Moment ${m.note + 1}`;
     const possibleInGame = (m.x <= a && m.y <= b) || (m.x <= b && m.y <= a);
 
     if (!possibleInGame) {
       out.push({
         level: "error",
         field,
-        message: `${label} mentions "${m.raw}", which could not have happened in a match that finished ${final}. Fix the note or the score before generating.`,
+        message: `${label} mentions "${m.raw}", which could not have happened in a match that finished ${final}. Fix the moment or the score before writing the post.`,
       });
       continue;
     }
@@ -101,7 +101,7 @@ export function scoreContradictions(brief: Brief): Finding[] {
       out.push({
         level: "error",
         field,
-        message: `${label} describes "${m.raw}" as the final score, but the entered score is ${final}. Fix the note or the score before generating.`,
+        message: `${label} describes "${m.raw}" as the final score, but the entered score is ${final}. Fix the moment or the score before writing the post.`,
       });
       continue;
     }
@@ -109,7 +109,7 @@ export function scoreContradictions(brief: Brief): Finding[] {
     out.push({
       level: "warning",
       field,
-      message: `${label} mentions "${m.raw}" but the final score is ${final}. If this was the score during the match, say so (for example "${m.raw} at half-time") so readers are not confused.`,
+      message: `${label} mentions "${m.raw}" but the final score is ${final}. If this was the score during the match, say so (for example "${m.raw} at half-time") so readers aren't confused.`,
     });
   }
   return out;
@@ -131,7 +131,7 @@ export function resultWordWarnings(brief: Brief): Finding[] {
       out.push({
         level: "warning",
         field: `notes.${i}`,
-        message: `Note ${i + 1} reads like ${claims.join(" and ")}, but the score ${brief.clubScore}-${brief.opponentScore} is a ${kind}. Double-check it.`,
+        message: `Moment ${i + 1} reads like ${claims.join(" and ")}, but the score ${brief.clubScore}-${brief.opponentScore} is a ${kind}. Double-check it.`,
       });
     }
   });
@@ -170,7 +170,7 @@ export function instructionLikeText(brief: Brief): Finding[] {
       out.push({
         level: "warning",
         field,
-        message: `${label} contains instruction-like text or a link. It will be treated as plain data (quoted, never followed). Remove it if it should not appear in the pack.`,
+        message: `${label} looks like an instruction or a link. It will be copied word for word, never acted on. Remove it if it shouldn't appear in your post.`,
       });
     }
   }
@@ -183,14 +183,14 @@ export function sponsorWordingWarnings(brief: Brief): Finding[] {
     out.push({
       level: "warning",
       field: "sponsorName",
-      message: "Sponsor wording is set but the sponsor name is empty. The name is used to check spelling in the generated copy.",
+      message: "There is sponsor wording but no sponsor name. Add the name so its spelling can be checked.",
     });
   }
   if (brief.sponsorWording && brief.sponsorName && !brief.sponsorWording.includes(brief.sponsorName)) {
     out.push({
       level: "warning",
       field: "sponsorWording",
-      message: `Sponsor wording does not contain the sponsor name "${brief.sponsorName}". Both will be shown: the wording verbatim, followed by the name.`,
+      message: `Sponsor wording does not contain the sponsor name "${brief.sponsorName}". Both will be shown: the wording exactly as typed, then the name.`,
     });
   }
   return out;

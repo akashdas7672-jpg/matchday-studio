@@ -2,9 +2,9 @@
 
 A local Next.js app that turns a **checked match brief** into an **editable publishing pack** for a grassroots football club's volunteer social lead.
 
-**Workflow:** enter match facts in the inspector → artwork updates live on the stage → review the facts → generate copy → edit → export.
+**Workflow:** enter the match details → the images update as you type → check the facts → write the post → edit → download.
 
-The interface is "The Matchday Press": an artwork-first workspace with a compact toolbar, one large stage, a narrow inspector and an output strip (Result · Story · Copy). See [DESIGN.md](DESIGN.md) for the design plan and token system.
+The screen shows one next step at a time (Start with my match → Next: write the post → Write the post → Download). See [DESIGN.md](DESIGN.md) for the visual system.
 
 **Outputs**
 
@@ -51,47 +51,55 @@ The key is read on the server only ([lib/anthropic.ts](lib/anthropic.ts)). It is
 
 ## Interface
 
-- **Toolbar**: wordmark, current match status, generation mode as plain text, Fictional match / Start blank, Export.
-- **Stage**: one graphic at a time, Fit or 100% zoom. Result ↔ Story reframes the same match into a new composition (180ms). Clicking a labelled artwork region focuses the matching inspector field; every field is also a normal form control.
-- **Inspector**: Match facts, Match story, Next fixture, Brand & sponsor (collapsed; colours and photo behind a disclosure). Artwork updates as you type. Copy is never generated from here.
-- **Copy tab**: the review checkpoint (facts table, contradiction checks, confirmation, mode and API disclosure) and then the copy editor with duration estimate, live consistency check and the originally checked output.
-- **Export tray**: format, dimensions and explicit downloads. Disabled until fonts have settled and both canvases have rendered. Notes edited copy, consistency issues and fictional data.
-- **Mobile** (< 900px): preview first, with an Edit action that opens the inspector as a full-screen panel (44px targets, Escape or Done to close).
-- Deep links for recordings: `/?example=1` loads the fictional match, `&view=story` or `&view=copy` opens that tab.
+- **Start screen**: a headline, one sentence, **Start with my match** (primary) and **Try a fictional example**. The details form stays hidden until you start.
+- **Top bar**: wordmark, the current result, a small "Fictional example" tag when relevant, **Start over** (confirmed in place: "Clear everything? Clear / Keep"), and the single primary action for the current step.
+- **Tabs**: Feed post · Story · Caption & script. On desktop an **Actual size** toggle inspects the image at 100%; phones always fit. Clicking part of an image opens and focuses the matching field (mouse shortcut; the form is the keyboard route).
+- **Match details** panel: four groups (Result, What happened, Next game, Sponsor/colours/photo). One group is open at a time; the others show a one-line summary. A group with a problem shows "N to fix".
+- **Caption & script tab**: first *Check the facts* (a table of exactly what the post will be written from, with any problem shown in the row it concerns, a "These facts are correct" tick, and **Write the post**), then the editor.
+- **Editor**: caption, voiceover script (with "about N seconds read aloud"), next game post. Warnings appear only when the current text has a problem. "Edited by you", **Undo my edits** and **Show the original version** appear only after you edit.
+- **Download** dialog: feed image, story image, text file, copy text. A status line appears only while images are getting ready or fonts failed.
+- **Mobile** (< 900px): preview first, **Edit details** opens the form full-screen (44px targets, Escape or Done to close), Start over sits at the bottom of the form.
+- Deep links for recordings: `/?example=1` loads the fictional match; `&view=story` or `&view=copy` opens that tab.
 
-App chrome uses the product palette (cool grey, white, near-black, electric yellow for selection and the main action). Artwork uses the club's own colours and is never recoloured to match the app.
+App colours come from the product palette. Image colours are the club's own and are never recoloured to match the app.
 
 ### Third-party UI libraries considered
 
 | Library | Licence | React 19 / Next 15 | Decision |
 |---|---|---|---|
 | shadcn/ui | MIT | Yes | **Adopted the primitive layer only.** shadcn components are Tailwind-styled wrappers over Radix; we don't use Tailwind, so we use the Radix primitives directly with our own CSS: Tabs (output strip: roving focus, arrow keys), ToggleGroup (zoom), Dialog (export tray: focus trap, Escape, scroll lock, aria wiring), FocusScope (mobile inspector focus trap). No template markup or styling copied. |
-| Motion (motiondivision/motion) | MIT | Yes | **Used only inside the two Rare UI components below.** The app's own transitions (tab selection, Result↔Story reframe, export tray) remain CSS. Motion was first tried for those and removed; it returned on 2026-09-20 solely as the Rare UI dependency. |
+| Motion (motiondivision/motion) | MIT | Yes | **Not used.** Tried for transitions and removed; returned briefly as a Rare UI dependency; removed again in the 2026-09-23 simplification pass. |
 | React Bits | MIT + Commons Clause | Copy-paste, React 19 OK | **Not adopted.** Its catalogue is animated text, backgrounds and 3D effects, which conflicts with the brief (no glow, gradients or decorative motion). The Commons Clause forbids reselling the components themselves; fine for an app, but there was nothing that improved this design. |
 
-| Rare UI (swamimalode07/rare-ui) | MIT | shadcn registry, needs Tailwind + Motion | **Two of 22 components adopted**, copied into [components/ui](components/ui): `delete-button` (in-place confirmation for "Start over", replacing a `window.confirm` popup) and `animated-counter` (rolling score in the toolbar, spoken-seconds estimate in the copy editor). Both respect reduced motion and ship screen-reader text. `delete-button` was retuned to the app tokens (no orange, no dark variants, 4-6px radii, 44px pixel hit areas, label props); `animated-counter` is unmodified. The other 20 (orbs, gooey nav, emoji reactions, sidebars, OTP, GitHub heatmap…) were rejected as off-brief. |
+| Rare UI (swamimalode07/rare-ui) | MIT | shadcn registry, needs Tailwind + Motion | **Removed on 2026-09-23.** Two components (`delete-button`, `animated-counter`) were adopted on 2026-09-20, then removed in the simplification pass as decorative motion: Start over is now a plain in-place confirmation and scores are plain text. Tailwind, Motion, `clsx` and `tailwind-merge` went with them. |
 | taste-skill (leonxlnx/taste-skill) | MIT | n/a (agent skill, markdown only) | **Installed** to [.claude/skills](.claude/skills) (`taste-skill`, `redesign-skill`) and its redesign audit applied. Its `skill.sh` installer was not run. Advice that contradicts the design brief (glassmorphism, grain overlays, parallax, mandatory dark mode) was deliberately not followed. |
 
-Install notes worth keeping:
-- **Tailwind v4 is present only for the Rare UI components.** `app/globals.css` imports `tailwindcss/theme.css` and `tailwindcss/utilities.css` into cascade layers and deliberately skips preflight, so none of the app's own styles are reset and every unlayered app rule beats a utility on conflict.
-- The app root font size is 14px, so rem-based Tailwind sizes shrink. Use pixel values (`h-[44px]`) for touch targets.
-- `npx shadcn@latest add swamimalode07/rare-ui/delete-button` wrote a **corrupted** file (SVG attributes such as `viewBox="0 0 24 24"` collapsed to `"0 24"`). The file in this repo was restored verbatim from the registry JSON in the Rare UI repository and then customised. If you add more components, diff them against `public/r/<name>.json`.
-- The CLI also generated `lib/utils.ts` re-exporting from the new `cn` npm package. That was replaced with the conventional `clsx` + `tailwind-merge` helper the registry item declares, and `cn` was uninstalled.
+If you ever re-add a shadcn-registry component: the CLI corrupted SVG attribute strings in one Rare UI file and rewrote `lib/utils.ts` to a new `cn` package. Diff what it writes against the registry JSON before trusting it.
 
-### Changes from the taste-skill redesign audit (2026-09-20)
+### Simplification pass (2026-09-23)
 
-Pressed state on buttons and tabs; hover state on tabs; tabular figures on counters; balanced/pretty text wrapping; field and table labels in sentence case (condensed caps kept for group heads and tabs); duplicate "Fictional match" / "Blank" actions removed from the desktop inspector (they remain in a mobile-only inspector footer); `window.confirm` removed from Start over and from generate/regenerate (the review step now warns inline and offers "Keep current copy"); em-dashes removed from UI strings, the copy pack and the sponsor strip (now `wording · name`); favicon; skip link; the Radix focus scope no longer steals focus on desktop load. One `window.confirm` remains: loading the fictional match over hand-edited copy.
+Goal: a first-time user knows what to do within five seconds. No logic, validation, check or test was removed; things were relocated or hidden until needed.
 
-## Modes, clearly labelled
+| Screen | Controls before | Controls after | Primary buttons |
+|---|---|---|---|
+| Start, 1440px | 30 | 3 | 2 → 1 |
+| Main (example loaded), 1440px | 28 | 19 | 1 → 1 |
+| Check the facts, 1440px | 30 | 20 | 2 → 1 |
+| Start, 375px | 11 | 3 | 2 → 1 |
+| Main, 375px | 9 | 7 | 1 → 1 |
 
-| Badge | Meaning |
+Counts are visible buttons, links, fields and tabs, including the skip link and form fields below the fold, excluding the six invisible click areas on the image. Measured with the same headless-Chrome script before and after.
+
+## Labels
+
+| Label | Meaning |
 |-------|---------|
-| **Fictional example data** | The brief was loaded from the built-in Riverside Athletic example. Every club, person, sponsor and result in it is invented. Graphics carry a small “FICTIONAL EXAMPLE” tag. |
-| **Sample mode · template output** | Copy came from deterministic templates in [lib/templates.ts](lib/templates.ts). No AI was called. Editing an input changes the output predictably. |
-| **Live AI output · model** | Copy came from the Anthropic API. It passed the shared output schema and the heuristic consistency checks before it was shown. Those checks do not prove the copy is true. |
-| **Edited** | You changed the copy after generation. |
+| **Fictional example** (small tag in the top bar; burned into the images) | Loaded from the built-in Riverside Athletic example. Every club, person, sponsor and result in it is invented. |
+| **Written from templates** | Text came from [lib/templates.ts](lib/templates.ts). No AI was called. |
+| **Written by AI (model)** | Text came from the Anthropic API and passed the same length and fact checks. The checks do not prove the text is true. |
+| **Edited by you** | You changed the text after it was written. |
 
-Live mode never silently falls back to templates. If the API call fails, or the output fails validation, you see an error and can retry or switch modes.
+AI never silently falls back to templates. If the call fails, or the text fails the checks, you see a plain-English error and can try again.
 
 ## What happens in Live mode
 
@@ -115,9 +123,9 @@ The server ([app/api/generate/route.ts](app/api/generate/route.ts)):
 
 The browser validates the result against the same `PackCopySchema` and runs the guard again before showing it. Sample-mode output goes through exactly the same schema and guard. The guard is heuristic: it cannot detect a false claim written only with words and numbers that appear in the brief.
 
-### Consistency feedback while editing
+### Checks while editing
 
-Step 3 shows a live **Consistency check** panel with two lines: the result for the originally generated output (with the time it was checked) and the result for your current edited text. Editing in a number, a quotation or a statistics word turns the panel amber and lists the problems; "Reset to generated" restores the checked text. The exported copy pack records which state you exported and its check result.
+Nothing is shown while the text is fine. Editing in a number, a quotation or a statistics word that isn't in the match details shows "Check these before posting" with the specific problems; **Undo my edits** restores the checked version. The downloaded text file records whether it was edited and what the checks found.
 
 ## Safety and data handling
 
@@ -144,12 +152,13 @@ app/
   api/generate/route.ts  Live AI endpoint (server only)
   api/status/route.ts    Tells the UI whether Live mode is configured
 components/
-  Toolbar.tsx            Wordmark, status, mode text, Export
-  Stage.tsx              Output strip (Radix Tabs), zoom, artwork frame, hit regions, empty state
-  Inspector.tsx          Grouped fields, photo + consent, focus requests
-  ReviewPanel.tsx        Review checkpoint, mode, API disclosure
-  PackEditor.tsx         Copy editor, duration, consistency check, original output
-  ExportTray.tsx         Radix Dialog with formats, dimensions, downloads
+  Toolbar.tsx            Wordmark, result, fictional tag, Start over, one primary action
+  StartOver.tsx          In-place "Clear everything?" confirmation
+  Stage.tsx              Start screen, tabs (Radix Tabs), actual-size toggle, image frame, click areas
+  Inspector.tsx          Match details: one-open-at-a-time groups, photo + consent, focus requests
+  ReviewPanel.tsx        Check the facts: table with inline issues, confirmation, AI opt-in + cost note
+  PackEditor.tsx         Caption editor: read-aloud time, warnings only when needed, original version
+  ExportTray.tsx         Download dialog (Radix Dialog)
   GraphicCanvas.tsx      Real canvas at export size, reports regions + font state
 lib/
   schemas.ts             Zod schemas for brief and pack

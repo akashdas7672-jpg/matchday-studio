@@ -36,7 +36,7 @@ describe("copy pack export", () => {
     const b = makeBrief();
     const copy = generateTemplatePack(b);
     const text = buildCopyPackText(b, { copy, source: "sample-template", generatedAt: "2026-09-09T10:00:00Z" }, copy, true, []);
-    expect(text).toContain("deterministic template output");
+    expect(text).toContain("Built-in templates, no AI used");
     expect(text).toContain("FICTIONAL");
     expect(text).toContain("edited by hand");
     expect(text).toContain("does not confirm the copy is true");

@@ -58,7 +58,11 @@ The chrome uses the tokens above. The artwork uses the club's chosen background 
 ## Motion & states
 150–220ms only; `prefers-reduced-motion` collapses to near-zero. Meaningful loading (fonts, live generation), error (validation, API), empty and export-started states. No fake delays.
 
-## Third-party pieces (2026-09-20)
-Two Rare UI components live in `components/ui`: `delete-button` (Start over, confirmed in place) and `animated-counter` (toolbar score, spoken seconds). They are the only users of Tailwind utilities and Motion. Tailwind is imported without preflight, so the token system above stays authoritative. Anything added from a registry must be retuned to these tokens: no orange, no dark variants, 4-6px radii, pixel-sized 44px targets.
+## Simplification rules (2026-09-23)
+- One primary (yellow) button per screen: Start with my match → Next: write the post → Write the post → Download.
+- Hide what isn't needed yet: the form is hidden on the start screen; one form group open at a time with summaries; edit tools appear only after an edit.
+- Warnings appear only when something is wrong, next to the thing that is wrong. No "all clear" panels.
+- Plain English in the UI: no internal terms such as brief, fixture, schema, guard, provenance, CTA.
+- No decorative motion. The only animation is the loading spinner. No third-party UI components beyond Radix primitives.
 
-Field labels are sentence case. Condensed caps are reserved for the wordmark, tabs, group heads and sheet titles. UI strings avoid em-dashes; the artwork uses the middle dot as its only separator.
+Field labels are sentence case. Condensed caps are reserved for the wordmark, group heads and sheet titles. The artwork uses the middle dot as its only separator.

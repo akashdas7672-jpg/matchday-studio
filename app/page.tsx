@@ -6,7 +6,7 @@ import Inspector, { type FocusRequest } from "@/components/Inspector";
 import PackEditor, { currentCopyProblems } from "@/components/PackEditor";
 import ReviewPanel, { type LiveStatus, type Mode } from "@/components/ReviewPanel";
 import Stage, { type View, type Which, type Zoom } from "@/components/Stage";
-import Toolbar, { modeText } from "@/components/Toolbar";
+import Toolbar, { type PrimaryAction } from "@/components/Toolbar";
 import { hasErrors, runChecks, type Finding } from "@/lib/checks";
 import { buildCopyPackText } from "@/lib/copyPack";
 import { factGuard } from "@/lib/factGuard";
@@ -43,6 +43,7 @@ export default function Page() {
   const [fonts, setFonts] = useState({ settled: false, loaded: false });
   const [statuses, setStatuses] = useState<Partial<Record<ExportKey, string>>>({});
   const [copied, setCopied] = useState(false);
+  const [announcement, setAnnouncement] = useState("");
 
   const resultRef = useRef<HTMLCanvasElement | null>(null);
   const storyRef = useRef<HTMLCanvasElement | null>(null);
@@ -102,6 +103,7 @@ export default function Page() {
   };
   // Start over is confirmed in place by the toolbar / inspector control, so no popup here.
   const startBlank = () => {
+    setAnnouncement("Match cleared. Start with your match or try the example.");
     applySession(clearSession(currentSession()));
     setStarted(false);
     setView("result");
@@ -160,22 +162,22 @@ export default function Page() {
       if (mode === "sample") {
         const templateCopy = generateTemplatePack(brief);
         const schemaIssues = describeCopyIssues(templateCopy);
-        if (schemaIssues.length) throw new Error(`Template output failed the output schema: ${schemaIssues.join("; ")}`);
+        if (schemaIssues.length) throw new Error(`The written text didn't pass the length checks: ${schemaIssues.join(" ")}`);
         const parsedCopy = PackCopySchema.parse(templateCopy);
         const guard = factGuard(brief, parsedCopy);
-        if (!guard.ok) throw new Error(`Template output failed consistency checks: ${guard.problems.join(" ")}`);
+        if (!guard.ok) throw new Error(`The written text didn't match your facts: ${guard.problems.join(" ")}`);
         next = { copy: parsedCopy, source: "sample-template", generatedAt: new Date().toISOString() };
       } else {
         const res = await fetch("/api/generate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(brief) });
         const json: unknown = await res.json().catch(() => null);
         if (!res.ok) {
           const err = GenerateErrorSchema.safeParse(json);
-          throw new Error(err.success ? `${err.data.error.message} (${err.data.error.code})` : `Server returned ${res.status}.`);
+          throw new Error(err.success ? err.data.error.message : `Something went wrong (${res.status}). Please try again.`);
         }
         const ok = GenerateResponseSchema.safeParse(json);
-        if (!ok.success) throw new Error("The server response did not match the expected shape.");
+        if (!ok.success) throw new Error("The AI reply came back in an unexpected form. Please try again.");
         const guard = factGuard(brief, ok.data.pack);
-        if (!guard.ok) throw new Error(`Live output failed consistency checks in the browser: ${guard.problems.join(" ")}`);
+        if (!guard.ok) throw new Error(`The AI text didn't match your facts, so it wasn't used: ${guard.problems.join(" ")}`);
         next = { copy: ok.data.pack, source: "live-ai", model: ok.data.model, generatedAt: new Date().toISOString() };
       }
       setPack(next);
@@ -183,7 +185,7 @@ export default function Page() {
       setReviewing(false);
       setStatuses((s) => ({ ...s, text: undefined }));
     } catch (e) {
-      setGenError(e instanceof Error ? e.message : "Generation failed.");
+      setGenError(e instanceof Error ? e.message : "Writing failed. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -215,21 +217,21 @@ export default function Page() {
       const text = copyText();
       if (!text) return;
       saveBlob(new Blob([text], { type: "text/plain;charset=utf-8" }), `${clubSlug}-copy-pack.txt`);
-      setStatuses((s) => ({ ...s, text: `Download started · ${stamp()}` }));
+      setStatuses((s) => ({ ...s, text: `Downloaded at ${stamp()}` }));
       return;
     }
     const canvas = key === "result" ? resultRef.current : storyRef.current;
     if (!canvas) {
-      setStatuses((s) => ({ ...s, [key]: "Artwork is not rendered yet." }));
+      setStatuses((s) => ({ ...s, [key]: "The image isn't ready yet." }));
       return;
     }
     canvas.toBlob((blob) => {
       if (!blob) {
-        setStatuses((s) => ({ ...s, [key]: "Could not encode the PNG." }));
+        setStatuses((s) => ({ ...s, [key]: "Couldn't save the image. Please try again." }));
         return;
       }
       saveBlob(blob, key === "result" ? `${clubSlug}-result-1080x1350.png` : `${clubSlug}-story-1080x1920.png`);
-      setStatuses((s) => ({ ...s, [key]: `Download started · ${stamp()} · ${Math.round(blob.size / 1024)} KB` }));
+      setStatuses((s) => ({ ...s, [key]: `Downloaded at ${stamp()}` }));
     }, "image/png");
   };
   const copyAll = async () => {
@@ -240,7 +242,7 @@ export default function Page() {
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      setStatuses((s) => ({ ...s, text: "Clipboard access was blocked. Use the .txt download instead." }));
+      setStatuses((s) => ({ ...s, text: "Copying was blocked by the browser. Use Download instead." }));
     }
   };
 
@@ -251,32 +253,34 @@ export default function Page() {
     storyRendered: rendered.story,
     briefValid: Boolean(liveBrief),
   };
-  const match = empty
+  const title = empty ? null : `${previewBrief.clubName} ${previewBrief.clubScore}–${previewBrief.opponentScore} ${previewBrief.opponent}`;
+  const goToCopy = () => {
+    setView("copy");
+    if (!pack) recheck();
+  };
+  // Exactly one primary action at a time. On the Check-the-facts sheet the
+  // sheet's own "Write the post" button is the primary, so the toolbar has none.
+  const primary: PrimaryAction | null = empty
     ? null
-    : { club: previewBrief.clubName, clubScore: previewBrief.clubScore, opponentScore: previewBrief.opponentScore, opponent: previewBrief.opponent };
-  const statusSub = empty
-    ? null
-    : [previewBrief.demo ? "Fictional example" : liveBrief ? "Facts complete" : `${Object.keys(parsed.errors).length} required fields missing`, pack ? (edited ? "copy edited" : "copy generated") : "no copy yet"].join(" · ");
+    : pack
+      ? { label: "Download", onClick: () => setExportOpen(true) }
+      : view === "copy"
+        ? null
+        : { label: "Next: write the post", short: "Write the post", onClick: goToCopy };
 
   const incomplete = Object.entries(parsed.errors).map(([field, message]) => ({ field, message }));
   const showReview = !pack || reviewing;
 
   return (
     <div className="app">
+      <span className="sr-only" role="status" aria-live="polite">
+        {announcement}
+      </span>
       <a className="skip" href="#stage-panel">
-        Skip to artwork
+        Skip to your posts
       </a>
-      <Toolbar
-        match={match}
-        statusSub={statusSub}
-        mode={mode}
-        liveStatus={liveStatus}
-        onLoadExample={loadExample}
-        onStartBlank={startBlank}
-        onExport={() => setExportOpen(true)}
-        exportEnabled={!empty}
-      />
-      <main className="main">
+      <Toolbar title={title} fictional={!empty && previewBrief.demo} primary={primary} onStartOver={startBlank} />
+      <main className={`main ${empty ? "main--empty" : ""}`}>
         <Stage
           view={view}
           onView={(v) => {
@@ -319,6 +323,7 @@ export default function Page() {
               hasExistingPack={Boolean(pack)}
               edited={edited}
               onKeepCopy={pack ? () => setReviewing(false) : undefined}
+              onDownloadImages={() => setExportOpen(true)}
             />
           ) : (
             brief &&
@@ -331,12 +336,9 @@ export default function Page() {
                 edited={edited}
                 loading={loading}
                 stale={stale}
-                mode={mode}
                 onCopyChange={setCopy}
                 onReset={() => setCopy(pack.copy)}
                 onRegenerate={regenerate}
-                onRecheck={() => recheck()}
-                onOpenExport={() => setExportOpen(true)}
               />
             )
           )}
@@ -352,30 +354,28 @@ export default function Page() {
           onPhoto={setPhoto}
           focusRequest={focusRequest}
           onFocusHandled={() => setFocusRequest(null)}
-          statusText={`${modeText(mode, liveStatus)}. Artwork updates as you type; copy is generated only from the Copy tab.`}
           mobileOpen={inspectorOpen}
           onClose={() => setInspectorOpen(false)}
-          onLoadExample={loadExample}
           onStartBlank={startBlank}
         />
+        {!empty && (
         <nav className="bottombar" aria-label="Preview or edit">
           <button type="button" className={`btn ${inspectorOpen ? "btn--ghost" : ""}`} aria-pressed={!inspectorOpen} onClick={() => setInspectorOpen(false)}>
             Preview
           </button>
           <button type="button" className={`btn ${inspectorOpen ? "" : "btn--ghost"}`} aria-pressed={inspectorOpen} onClick={() => setInspectorOpen(true)}>
-            Edit
+            Edit details
           </button>
         </nav>
+        )}
       </main>
       <ExportTray
         open={exportOpen}
         onClose={() => setExportOpen(false)}
         readiness={readiness}
         hasPack={Boolean(pack && copy && brief)}
-        edited={edited}
         problems={brief && copy ? currentCopyProblems(brief, copy) : []}
         fictional={previewBrief.demo}
-        clubSlug={clubSlug}
         statuses={statuses}
         onDownload={download}
         onCopyText={copyAll}

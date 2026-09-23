@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { FocusScope } from "@radix-ui/react-focus-scope";
 import type { FormState } from "@/lib/form";
 import type { PhotoState } from "@/lib/session";
-import { DeleteButton } from "./ui/delete-button";
+import StartOver from "./StartOver";
 
 type Group = "facts" | "story" | "fixture" | "brand";
 
@@ -21,14 +21,13 @@ interface Props {
   onPhoto: (photo: PhotoState | null) => void;
   focusRequest: FocusRequest | null;
   onFocusHandled: () => void;
-  statusText: string;
   mobileOpen: boolean;
   onClose: () => void;
-  onLoadExample: () => void;
   onStartBlank: () => void;
 }
 
 const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
+const NOTE_MAX = 220;
 
 export function groupForField(field: string): Group {
   if (field.startsWith("notes.")) return "story";
@@ -48,35 +47,28 @@ export default function Inspector({
   onPhoto,
   focusRequest,
   onFocusHandled,
-  statusText,
   mobileOpen,
   onClose,
-  onLoadExample,
   onStartBlank,
 }: Props) {
-  const [open, setOpen] = useState<Record<Group, boolean>>({ facts: true, story: true, fixture: true, brand: false });
-  const [moreOpen, setMoreOpen] = useState(false);
+  // One group open at a time; the others collapse to a one-line summary.
+  const [openGroup, setOpenGroup] = useState<Group | null>("facts");
+  const open: Record<Group, boolean> = { facts: openGroup === "facts", story: openGroup === "story", fixture: openGroup === "fixture", brand: openGroup === "brand" };
   const [photoError, setPhotoError] = useState<string | null>(null);
 
-  // Focus requests arrive from artwork hit regions and review links. A field
-  // inside a collapsed group or closed disclosure cannot take focus, so open it
-  // first and let the effect run again once the DOM has updated.
+  // A field inside a collapsed group cannot take focus, so open it first and
+  // let the effect run again once the DOM has updated.
   const handledNonce = useRef(0);
   useEffect(() => {
     if (!focusRequest || focusRequest.nonce === handledNonce.current) return;
     const { field, nonce } = focusRequest;
     const group = groupForField(field);
-    const needsMore = field.startsWith("colours.") || field === "photo";
     if (!open[group]) {
-      setOpen((o) => ({ ...o, [group]: true }));
-      return;
-    }
-    if (needsMore && !moreOpen) {
-      setMoreOpen(true);
+      setOpenGroup(group);
       return;
     }
     const el = document.getElementById(fieldId(field));
-    if (el && el.closest("[hidden]")) return; // still hidden; wait for the next render
+    if (el && el.closest("[hidden]")) return;
     handledNonce.current = nonce;
     if (el) {
       el.focus({ preventScroll: true });
@@ -85,10 +77,9 @@ export default function Inspector({
     }
     onFocusHandled();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusRequest, open, moreOpen]);
+  }, [focusRequest, openGroup]);
 
-  // On small screens the inspector opens as a full-screen panel: move focus
-  // into it so keyboard and screen-reader users land on the controls.
+  // On small screens the panel opens full-screen: move focus into it.
   const wasOpen = useRef(false);
   useEffect(() => {
     if (mobileOpen && !wasOpen.current && !focusRequest) {
@@ -125,13 +116,13 @@ export default function Inspector({
     setPhotoError(null);
     if (!file) return;
     if (!file.type.startsWith("image/")) return setPhotoError("Please choose an image file (JPG, PNG or WebP).");
-    if (file.size > MAX_PHOTO_BYTES) return setPhotoError("Photo is larger than 8 MB. Please use a smaller export.");
+    if (file.size > MAX_PHOTO_BYTES) return setPhotoError("That photo is larger than 8 MB. Please use a smaller one.");
     const reader = new FileReader();
     reader.onload = () => {
       const dataUrl = String(reader.result);
       const image = new Image();
       image.onload = () => onPhoto({ name: file.name, dataUrl, image, permissionConfirmed: false });
-      image.onerror = () => setPhotoError("That image could not be decoded.");
+      image.onerror = () => setPhotoError("That image could not be opened.");
       image.src = dataUrl;
     };
     reader.onerror = () => setPhotoError("Could not read that file.");
@@ -139,174 +130,197 @@ export default function Inspector({
   };
 
   const errorCountIn = (group: Group) => Object.keys(errors).filter((k) => groupForField(k) === group).length;
-  const groupHead = (group: Group, title: string, sub?: string) => {
+  const filledNotes = form.notes.filter((n) => n.trim()).length;
+  const summary: Record<Group, string> = {
+    facts: form.clubName.trim() && form.opponent.trim() ? `${form.clubName.trim()} ${form.clubScore || 0}–${form.opponentScore || 0} ${form.opponent.trim()}` : "Not filled in yet",
+    story: filledNotes === 3 ? "3 moments added" : `${filledNotes} of 3 moments added`,
+    fixture: form.nextFixture.opponent.trim() ? `v ${form.nextFixture.opponent.trim()}` : "Not filled in yet",
+    brand: form.sponsorName?.trim() || form.sponsorWording?.trim() ? `Sponsor: ${form.sponsorName?.trim() || "wording only"}` : "Optional",
+  };
+  const ORDER: Group[] = ["facts", "story", "fixture", "brand"];
+  const groupHead = (group: Group, title: string) => {
     const n = errorCountIn(group);
     return (
-      <button type="button" className="group__head" aria-expanded={open[group]} aria-controls={`group-${group}`} onClick={() => setOpen({ ...open, [group]: !open[group] })}>
-        <span className="display">{title}</span>
-        <small>{n ? `${n} to fix` : sub}</small>
+      <button type="button" className="group__head" aria-expanded={open[group]} aria-controls={`group-${group}`} onClick={() => setOpenGroup(open[group] ? null : group)}>
+        <span className="group__title">
+          <span className="display">{title}</span>
+          {!open[group] && <small className="group__summary">{summary[group]}</small>}
+        </span>
+        {n ? <small className="group__err">{n} to fix</small> : null}
+      </button>
+    );
+  };
+  /** Quiet "continue" at the end of a group, so the form reads as short steps. */
+  const next = (group: Group, label: string) => {
+    const following = ORDER[ORDER.indexOf(group) + 1];
+    return (
+      <button type="button" className="linkbtn group__next" onClick={() => setOpenGroup(following)}>
+        {label}
       </button>
     );
   };
 
   return (
     <FocusScope asChild trapped={mobileOpen} loop={mobileOpen} onMountAutoFocus={(e) => e.preventDefault()}>
-    <aside
-      className="inspector"
-      data-open={mobileOpen}
-      aria-label="Inspector"
-      role={mobileOpen ? "dialog" : undefined}
-      aria-modal={mobileOpen || undefined}
-      onKeyDown={(e) => {
-        if (mobileOpen && e.key === "Escape") onClose();
-      }}
-    >
-      <div className="inspector__head">
-        <span className="display">Inspector</span>
-        <button type="button" className="btn btn--ghost btn--touch inspector__close" onClick={onClose} aria-label="Close inspector and return to preview">
-          Done
-        </button>
-      </div>
-      <p className="inspector__status">{statusText}</p>
-
-      <div className="group">
-        {groupHead("facts", "Match facts", "Required")}
-        <div className="group__body" id="group-facts" hidden={!open.facts}>
-          <div className="field">
-            <label htmlFor={fieldId("clubName")}>Club name</label>
-            <input {...f("clubName")} value={form.clubName} onChange={(e) => set("clubName", e.target.value)} maxLength={60} autoComplete="organization" />
-            {err("clubName")}
-          </div>
-          <div className="field">
-            <label htmlFor={fieldId("opponent")}>Opponent</label>
-            <input {...f("opponent")} value={form.opponent} onChange={(e) => set("opponent", e.target.value)} maxLength={60} />
-            {err("opponent")}
-          </div>
-          <div className="score-entry">
-            <div className="field">
-              <label htmlFor={fieldId("clubScore")}>{form.clubName.trim() || "Club"} score</label>
-              <input {...f("clubScore")} inputMode="numeric" pattern="[0-9]*" value={form.clubScore} onChange={(e) => set("clubScore", e.target.value.replace(/[^0-9]/g, "").slice(0, 2))} />
-              {err("clubScore")}
-            </div>
-            <span className="vs" aria-hidden="true">
-              –
-            </span>
-            <div className="field">
-              <label htmlFor={fieldId("opponentScore")}>{form.opponent.trim() || "Opponent"} score</label>
-              <input {...f("opponentScore")} inputMode="numeric" pattern="[0-9]*" value={form.opponentScore} onChange={(e) => set("opponentScore", e.target.value.replace(/[^0-9]/g, "").slice(0, 2))} />
-              {err("opponentScore")}
-            </div>
-          </div>
-          <div className="row">
-            <div className="field">
-              <label htmlFor={fieldId("homeAway")}>Home or away</label>
-              <select {...f("homeAway")} value={form.homeAway} onChange={(e) => set("homeAway", e.target.value as "home" | "away")}>
-                <option value="home">Home</option>
-                <option value="away">Away</option>
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor={fieldId("matchDate")}>Match date</label>
-              <input {...f("matchDate")} type="date" value={form.matchDate} onChange={(e) => set("matchDate", e.target.value)} />
-              {err("matchDate")}
-            </div>
-          </div>
-          <div className="field">
-            <label htmlFor={fieldId("venue")}>Venue</label>
-            <input {...f("venue")} value={form.venue} onChange={(e) => set("venue", e.target.value)} maxLength={80} />
-            {err("venue")}
-          </div>
+      <aside
+        className="inspector"
+        data-open={mobileOpen}
+        aria-label="Match details"
+        role={mobileOpen ? "dialog" : undefined}
+        aria-modal={mobileOpen || undefined}
+        onKeyDown={(e) => {
+          if (mobileOpen && e.key === "Escape") onClose();
+        }}
+      >
+        <div className="inspector__head">
+          <span className="display">Match details</span>
+          <button type="button" className="btn btn--ghost btn--touch inspector__close" onClick={onClose} aria-label="Done, back to preview">
+            Done
+          </button>
         </div>
-      </div>
 
-      <div className="group">
-        {groupHead("story", "Match story", "Three factual notes")}
-        <div className="group__body" id="group-story" hidden={!open.story}>
-          <p className="hint" style={{ margin: "0 0 8px", color: "var(--ink-2)", fontSize: 12 }}>
-            Facts only, quoted as data. No quotes unless you have permission.
-          </p>
-          {[0, 1, 2].map((i) => (
-            <div className="field" key={i}>
-              <label htmlFor={fieldId(`notes.${i}`)}>Note {i + 1}</label>
-              <textarea {...f(`notes.${i}`)} value={form.notes[i]} onChange={(e) => setNote(i, e.target.value)} maxLength={220} rows={2} />
-              <span className="hint">{form.notes[i].length}/220</span>
-              {err(`notes.${i}`)}
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="group">
-        {groupHead("fixture", "Next fixture", "For the call to action")}
-        <div className="group__body" id="group-fixture" hidden={!open.fixture}>
-          <div className="row">
+        <div className="group">
+          {groupHead("facts", "Result")}
+          <div className="group__body" id="group-facts" hidden={!open.facts}>
             <div className="field">
-              <label htmlFor={fieldId("nextFixture.opponent")}>Opponent</label>
-              <input {...f("nextFixture.opponent")} value={form.nextFixture.opponent} onChange={(e) => setNext("opponent", e.target.value)} maxLength={60} />
-              {err("nextFixture.opponent")}
+              <label htmlFor={fieldId("clubName")}>Your club</label>
+              <input {...f("clubName")} value={form.clubName} onChange={(e) => set("clubName", e.target.value)} maxLength={60} autoComplete="organization" />
+              {err("clubName")}
             </div>
             <div className="field">
-              <label htmlFor={fieldId("nextFixture.homeAway")}>Home or away</label>
-              <select {...f("nextFixture.homeAway")} value={form.nextFixture.homeAway} onChange={(e) => setNext("homeAway", e.target.value as "home" | "away")}>
-                <option value="home">Home</option>
-                <option value="away">Away</option>
-              </select>
+              <label htmlFor={fieldId("opponent")}>Opponent</label>
+              <input {...f("opponent")} value={form.opponent} onChange={(e) => set("opponent", e.target.value)} maxLength={60} />
+              {err("opponent")}
             </div>
-          </div>
-          <div className="row">
-            <div className="field">
-              <label htmlFor={fieldId("nextFixture.date")}>Date</label>
-              <input {...f("nextFixture.date")} type="date" value={form.nextFixture.date} onChange={(e) => setNext("date", e.target.value)} />
-              {err("nextFixture.date")}
+            <div className="score-entry">
+              <div className="field">
+                <label htmlFor={fieldId("clubScore")}>{form.clubName.trim() || "Your club"}</label>
+                <input {...f("clubScore")} inputMode="numeric" pattern="[0-9]*" value={form.clubScore} onChange={(e) => set("clubScore", e.target.value.replace(/[^0-9]/g, "").slice(0, 2))} />
+                {err("clubScore")}
+              </div>
+              <span className="vs" aria-hidden="true">
+                –
+              </span>
+              <div className="field">
+                <label htmlFor={fieldId("opponentScore")}>{form.opponent.trim() || "Opponent"}</label>
+                <input {...f("opponentScore")} inputMode="numeric" pattern="[0-9]*" value={form.opponentScore} onChange={(e) => set("opponentScore", e.target.value.replace(/[^0-9]/g, "").slice(0, 2))} />
+                {err("opponentScore")}
+              </div>
             </div>
-            <div className="field">
-              <label htmlFor={fieldId("nextFixture.time")}>Kick-off (optional)</label>
-              <input {...f("nextFixture.time")} type="time" value={form.nextFixture.time ?? ""} onChange={(e) => setNext("time", e.target.value)} />
-              {err("nextFixture.time")}
-            </div>
-          </div>
-          <div className="field">
-            <label htmlFor={fieldId("nextFixture.venue")}>Venue</label>
-            <input {...f("nextFixture.venue")} value={form.nextFixture.venue} onChange={(e) => setNext("venue", e.target.value)} maxLength={80} />
-            {err("nextFixture.venue")}
-          </div>
-        </div>
-      </div>
-
-      <div className="group">
-        {groupHead("brand", "Brand & sponsor", "Optional")}
-        <div className="group__body" id="group-brand" hidden={!open.brand}>
-          <div className="field">
-            <label htmlFor={fieldId("sponsorName")}>Approved sponsor name</label>
-            <input {...f("sponsorName")} value={form.sponsorName ?? ""} onChange={(e) => set("sponsorName", e.target.value)} maxLength={60} />
-            <span className="hint">Spelling is checked against the generated copy.</span>
-            {err("sponsorName")}
-          </div>
-          <div className="field">
-            <label htmlFor={fieldId("sponsorWording")}>Required sponsor wording</label>
-            <input {...f("sponsorWording")} value={form.sponsorWording ?? ""} onChange={(e) => set("sponsorWording", e.target.value)} maxLength={200} />
-            <span className="hint">Used verbatim on the artwork strip and in the caption.</span>
-            {err("sponsorWording")}
-          </div>
-
-          <details className="more" open={moreOpen} onToggle={(e) => setMoreOpen((e.target as HTMLDetailsElement).open)}>
-            <summary>Colours and photo</summary>
-            <p className="hint" style={{ color: "var(--ink-2)", fontSize: 12, margin: "0 0 8px" }}>
-              These are your club colours. They only affect the exported artwork, never the app.
-            </p>
             <div className="row">
               <div className="field">
-                <label htmlFor={fieldId("colours.primary")}>Background</label>
+                <label htmlFor={fieldId("homeAway")}>Home or away</label>
+                <select {...f("homeAway")} value={form.homeAway} onChange={(e) => set("homeAway", e.target.value as "home" | "away")}>
+                  <option value="home">Home</option>
+                  <option value="away">Away</option>
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor={fieldId("matchDate")}>Date</label>
+                <input {...f("matchDate")} type="date" value={form.matchDate} onChange={(e) => set("matchDate", e.target.value)} />
+                {err("matchDate")}
+              </div>
+            </div>
+            <div className="field">
+              <label htmlFor={fieldId("venue")}>Ground</label>
+              <input {...f("venue")} value={form.venue} onChange={(e) => set("venue", e.target.value)} maxLength={80} />
+              {err("venue")}
+            </div>
+            {next("facts", "Next: what happened")}
+          </div>
+        </div>
+
+        <div className="group">
+          {groupHead("story", "What happened")}
+          <div className="group__body" id="group-story" hidden={!open.story}>
+            {[0, 1, 2].map((i) => (
+              <div className="field" key={i}>
+                <label htmlFor={fieldId(`notes.${i}`)}>Moment {i + 1}</label>
+                <textarea
+                  {...f(`notes.${i}`)}
+                  value={form.notes[i]}
+                  onChange={(e) => setNote(i, e.target.value)}
+                  maxLength={NOTE_MAX}
+                  rows={2}
+                  placeholder={i === 0 ? "Facts only, e.g. who scored and when" : undefined}
+                />
+                {form.notes[i].length > NOTE_MAX - 40 && (
+                  <span className="hint">
+                    {NOTE_MAX - form.notes[i].length} characters left
+                  </span>
+                )}
+                {err(`notes.${i}`)}
+              </div>
+            ))}
+            {next("story", "Next: the next game")}
+          </div>
+        </div>
+
+        <div className="group">
+          {groupHead("fixture", "Next game")}
+          <div className="group__body" id="group-fixture" hidden={!open.fixture}>
+            <div className="row">
+              <div className="field">
+                <label htmlFor={fieldId("nextFixture.opponent")}>Opponent</label>
+                <input {...f("nextFixture.opponent")} value={form.nextFixture.opponent} onChange={(e) => setNext("opponent", e.target.value)} maxLength={60} />
+                {err("nextFixture.opponent")}
+              </div>
+              <div className="field">
+                <label htmlFor={fieldId("nextFixture.homeAway")}>Home or away</label>
+                <select {...f("nextFixture.homeAway")} value={form.nextFixture.homeAway} onChange={(e) => setNext("homeAway", e.target.value as "home" | "away")}>
+                  <option value="home">Home</option>
+                  <option value="away">Away</option>
+                </select>
+              </div>
+            </div>
+            <div className="row">
+              <div className="field">
+                <label htmlFor={fieldId("nextFixture.date")}>Date</label>
+                <input {...f("nextFixture.date")} type="date" value={form.nextFixture.date} onChange={(e) => setNext("date", e.target.value)} />
+                {err("nextFixture.date")}
+              </div>
+              <div className="field">
+                <label htmlFor={fieldId("nextFixture.time")}>Kick-off (optional)</label>
+                <input {...f("nextFixture.time")} type="time" value={form.nextFixture.time ?? ""} onChange={(e) => setNext("time", e.target.value)} />
+                {err("nextFixture.time")}
+              </div>
+            </div>
+            <div className="field">
+              <label htmlFor={fieldId("nextFixture.venue")}>Ground</label>
+              <input {...f("nextFixture.venue")} value={form.nextFixture.venue} onChange={(e) => setNext("venue", e.target.value)} maxLength={80} />
+              {err("nextFixture.venue")}
+            </div>
+            {next("fixture", "Optional: sponsor, colours, photo")}
+          </div>
+        </div>
+
+        <div className="group">
+          {groupHead("brand", "Sponsor, colours & photo")}
+          <div className="group__body" id="group-brand" hidden={!open.brand}>
+            <div className="field">
+              <label htmlFor={fieldId("sponsorName")}>Sponsor name, as approved</label>
+              <input {...f("sponsorName")} value={form.sponsorName ?? ""} onChange={(e) => set("sponsorName", e.target.value)} maxLength={60} />
+              {err("sponsorName")}
+            </div>
+            <div className="field">
+              <label htmlFor={fieldId("sponsorWording")}>Sponsor wording, exactly as required</label>
+              <input {...f("sponsorWording")} value={form.sponsorWording ?? ""} onChange={(e) => set("sponsorWording", e.target.value)} maxLength={200} />
+              {err("sponsorWording")}
+            </div>
+
+            <div className="row">
+              <div className="field">
+                <label htmlFor={fieldId("colours.primary")}>Background colour</label>
                 <div className="colour-input">
-                  <input type="color" aria-label="Pick club background colour" value={/^#[0-9a-fA-F]{6}$/.test(form.colours?.primary ?? "") ? form.colours!.primary : "#14213D"} onChange={(e) => setColour("primary", e.target.value.toUpperCase())} />
+                  <input type="color" aria-label="Pick background colour" value={/^#[0-9a-fA-F]{6}$/.test(form.colours?.primary ?? "") ? form.colours!.primary : "#14213D"} onChange={(e) => setColour("primary", e.target.value.toUpperCase())} />
                   <input {...f("colours.primary")} type="text" value={form.colours?.primary ?? ""} onChange={(e) => setColour("primary", e.target.value)} maxLength={7} />
                 </div>
                 {err("colours.primary")}
               </div>
               <div className="field">
-                <label htmlFor={fieldId("colours.accent")}>Accent</label>
+                <label htmlFor={fieldId("colours.accent")}>Highlight colour</label>
                 <div className="colour-input">
-                  <input type="color" aria-label="Pick club accent colour" value={/^#[0-9a-fA-F]{6}$/.test(form.colours?.accent ?? "") ? form.colours!.accent : "#F26B38"} onChange={(e) => setColour("accent", e.target.value.toUpperCase())} />
+                  <input type="color" aria-label="Pick highlight colour" value={/^#[0-9a-fA-F]{6}$/.test(form.colours?.accent ?? "") ? form.colours!.accent : "#F26B38"} onChange={(e) => setColour("accent", e.target.value.toUpperCase())} />
                   <input {...f("colours.accent")} type="text" value={form.colours?.accent ?? ""} onChange={(e) => setColour("accent", e.target.value)} maxLength={7} />
                 </div>
                 {err("colours.accent")}
@@ -314,10 +328,10 @@ export default function Inspector({
             </div>
 
             <div className="field">
-              <label htmlFor={fieldId("photo")}>Permissioned adult-player photo</label>
+              <label htmlFor={fieldId("photo")}>Player photo (adult, with permission)</label>
               <input id={fieldId("photo")} type="file" accept="image/*" aria-describedby={`${fieldId("photo")}-help`} onChange={(e) => handlePhoto(e.target.files?.[0])} />
               <span className="hint" id={`${fieldId("photo")}-help`}>
-                Stays in this browser tab only. Never uploaded, never sent to the AI provider, gone on reload. With no photo the artwork is typography-led.
+                Stays on this device. Never uploaded or sent to AI.
               </span>
               {photoError && (
                 <span className="error" role="alert">
@@ -328,41 +342,25 @@ export default function Inspector({
                 <>
                   <div className="photo-preview">
                     <img src={photo.dataUrl} alt={`Selected photo: ${photo.name}`} />
-                    <div>
-                      <div style={{ fontSize: 13 }}>{photo.name}</div>
-                      <button type="button" className="btn btn--ghost btn--sm" onClick={() => onPhoto(null)}>
-                        Remove photo
-                      </button>
-                    </div>
+                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => onPhoto(null)}>
+                      Remove photo
+                    </button>
                   </div>
                   <label className="check">
                     <input type="checkbox" checked={photo.permissionConfirmed} onChange={(e) => onPhoto({ ...photo, permissionConfirmed: e.target.checked })} />
-                    <span>I confirm this shows an adult player who has given permission for this photo to be published by the club. The photo is only used once this is ticked.</span>
+                    <span>This is an adult player who has agreed to the club publishing it. (The photo is only used once this is ticked.)</span>
                   </label>
                 </>
               )}
             </div>
-          </details>
+          </div>
         </div>
-      </div>
-      {/* Small screens only: on desktop these two actions live in the toolbar. */}
-      <div className="inspector__foot">
-        <button type="button" className="btn btn--ghost btn--touch" onClick={onLoadExample}>
-          Fictional match
-        </button>
-        <div className="inspector__startover">
-          <span>Start over</span>
-          <DeleteButton
-            label="Start over: clear this match"
-            confirmLabel="Yes, clear facts, photo and copy"
-            cancelLabel="Keep this match"
-            confirmedMessage="Match cleared"
-            cancelledMessage="Match kept"
-            onConfirm={onStartBlank}
-          />
+
+        {/* Small screens only: on desktop Start over lives in the top bar. */}
+        <div className="inspector__foot">
+          <StartOver onConfirm={onStartBlank} />
         </div>
-      </div>
-    </aside>
+      </aside>
     </FocusScope>
   );
 }

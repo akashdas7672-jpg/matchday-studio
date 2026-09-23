@@ -50,14 +50,14 @@ export function buildUserMessage(brief: Brief): string {
 /** Human-readable list for the "what gets sent" disclosure. */
 export const DATA_SENT_TO_PROVIDER: string[] = [
   "Club name, opponent, home/away and the score",
-  "Match date and venue",
-  "Your three match notes, exactly as typed",
-  "Next fixture details (opponent, date, time, venue)",
+  "Match date and ground",
+  "Your three moments, exactly as typed",
+  "Next game details (opponent, date, time, ground)",
   "Approved sponsor name and required wording, if supplied",
 ];
 
 export const DATA_NOT_SENT: string[] = [
   "The uploaded photo (it is drawn on your device only)",
   "Club colours",
-  "Anything you type after generation, including edits",
+  "Anything you edit afterwards",
 ];

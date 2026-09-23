@@ -82,19 +82,19 @@ export const PackCopySchema = z.object({
   voiceover: z
     .string()
     .trim()
-    .min(120, "Voiceover is too short for a spoken read")
-    .max(COPY_LIMITS.voiceover, `Voiceover must be ${COPY_LIMITS.voiceover} characters or fewer`),
+    .min(120, "The voiceover script is too short to read aloud")
+    .max(COPY_LIMITS.voiceover, `The voiceover script must be ${COPY_LIMITS.voiceover} characters or fewer`),
   cta: z
     .string()
     .trim()
-    .min(10, "Call to action is too short")
-    .max(COPY_LIMITS.cta, `Call to action must be ${COPY_LIMITS.cta} characters or fewer`),
+    .min(10, "The next game post is too short")
+    .max(COPY_LIMITS.cta, `The next game post must be ${COPY_LIMITS.cta} characters or fewer`),
 });
 
 /** Human-readable schema problems, used for both sample and live output. */
 export function describeCopyIssues(copy: unknown): string[] {
   const r = PackCopySchema.safeParse(copy);
-  return r.success ? [] : r.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`);
+  return r.success ? [] : r.error.issues.map((i) => i.message);
 }
 
 export type PackCopy = z.infer<typeof PackCopySchema>;
