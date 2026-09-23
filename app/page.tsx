@@ -2,13 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ExportTray, { type ExportKey, type ExportReadiness } from "@/components/ExportTray";
-import Inspector, { type FocusRequest } from "@/components/Inspector";
+import Inspector, { FIELD_ORDER, fieldValue, type Flag, type FocusRequest } from "@/components/Inspector";
 import PackEditor, { currentCopyProblems } from "@/components/PackEditor";
 import ReviewPanel, { type LiveStatus, type Mode } from "@/components/ReviewPanel";
 import Stage, { type View, type Which, type Zoom } from "@/components/Stage";
 import Toolbar, { type PrimaryAction } from "@/components/Toolbar";
 import { hasErrors, runChecks, type Finding } from "@/lib/checks";
 import { buildCopyPackText } from "@/lib/copyPack";
+import { localIsoToday } from "@/lib/dates";
+import { describedForm, parseMatchDescription } from "@/lib/describe";
 import { factGuard } from "@/lib/factGuard";
 import { draftBrief, parseForm, toForm, type FormState } from "@/lib/form";
 import { slug } from "@/lib/format";
@@ -44,6 +46,9 @@ export default function Page() {
   const [statuses, setStatuses] = useState<Partial<Record<ExportKey, string>>>({});
   const [copied, setCopied] = useState(false);
   const [announcement, setAnnouncement] = useState("");
+  // Set by "Make my post": fields the reader left blank or wants checked, and the one-line summary.
+  const [flags, setFlags] = useState<Record<string, Flag>>({});
+  const [describeNote, setDescribeNote] = useState<string | null>(null);
 
   const resultRef = useRef<HTMLCanvasElement | null>(null);
   const storyRef = useRef<HTMLCanvasElement | null>(null);
@@ -91,6 +96,8 @@ export default function Page() {
     setReviewing(false);
     setGenError(null);
     setStatuses({});
+    setFlags({});
+    setDescribeNote(null);
   };
   const confirmReplaceEdits = () =>
     !edited || window.confirm("You have edited the copy by hand. This will replace those edits. Continue?");
@@ -108,14 +115,48 @@ export default function Page() {
     setStarted(false);
     setView("result");
   };
-  const createMine = () => {
+  const createMine = (clubName: string) => {
+    if (clubName.trim()) setForm((f) => ({ ...f, clubName: clubName.trim() }));
     setStarted(true);
-    focusField("clubName");
+    focusField(clubName.trim() ? "opponent" : "clubName");
+  };
+
+  /**
+   * "Make my post": the deterministic reader fills the form, then the volunteer
+   * lands on the graphic with the blank and uncertain fields highlighted.
+   * Nothing is checked or written here; Check the facts still comes first.
+   */
+  const describeMatch = (clubName: string, description: string) => {
+    const { form: filled, details, check } = describedForm(parseMatchDescription(description, clubName, localIsoToday()), clubName);
+    applySession(clearSession(currentSession()));
+    setForm(filled);
+    setStarted(true);
+    setView("result");
+    const next: Record<string, Flag> = {};
+    for (const key of Object.keys(parseForm(filled).errors)) next[key] = "blank";
+    for (const key of check) if (!next[key]) next[key] = "check";
+    setFlags(next);
+    const note = details
+      ? `We filled in ${details} ${details === 1 ? "detail" : "details"}. Check the highlighted ones.`
+      : "We couldn't pick out any details from that. Fill them in under Match details.";
+    setDescribeNote(note);
+    setAnnouncement(note);
+    // Open the group with the first highlighted field. On phones the form stays closed so the graphic shows first.
+    const first = FIELD_ORDER.find((k) => next[k]);
+    if (first) setFocusRequest({ field: first, nonce: Date.now() });
   };
 
   const updateForm = (next: FormState) => {
     setForm(next);
     if (Object.keys(errors).length) setErrors(parseForm(next).errors);
+    // A highlight goes away as soon as the volunteer changes that field.
+    setFlags((prev) => {
+      const changed = Object.keys(prev).filter((k) => fieldValue(next, k) !== fieldValue(form, k));
+      if (!changed.length) return prev;
+      const rest = { ...prev };
+      for (const k of changed) delete rest[k];
+      return rest;
+    });
   };
 
   const focusField = (field: string) => {
@@ -300,7 +341,9 @@ export default function Page() {
           onFocusField={focusField}
           onTryExample={loadExample}
           onCreate={createMine}
+          onDescribe={describeMatch}
           isDraft={!liveBrief}
+          notice={Object.keys(flags).length ? describeNote : null}
         >
           {showReview ? (
             <ReviewPanel
@@ -346,6 +389,7 @@ export default function Page() {
         <Inspector
           form={form}
           errors={errors}
+          flags={flags}
           photo={photo}
           onChange={(next) => {
             setStarted(true);

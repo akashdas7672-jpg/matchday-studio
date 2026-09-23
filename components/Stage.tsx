@@ -6,6 +6,7 @@ import type { GraphicSpec, Region } from "@/lib/graphics/common";
 import { RESULT_H, RESULT_W, drawResultGraphic } from "@/lib/graphics/result";
 import { STORY_H, STORY_W, drawStoryGraphic } from "@/lib/graphics/story";
 import GraphicCanvas from "./GraphicCanvas";
+import StartScreen from "./StartScreen";
 
 export type View = "result" | "story" | "copy";
 export type Zoom = "fit" | "full";
@@ -23,9 +24,12 @@ interface Props {
   onRendered: (which: Which, fontsSettled: boolean, fontsLoaded: boolean) => void;
   onFocusField: (field: string) => void;
   onTryExample: () => void;
-  onCreate: () => void;
+  onCreate: (clubName: string) => void;
+  onDescribe: (clubName: string, description: string) => void;
   /** True while required details are missing and placeholders are drawn. */
   isDraft: boolean;
+  /** One line after "Make my post", e.g. "We filled in 6 details. Check the highlighted ones." */
+  notice?: string | null;
   children?: ReactNode;
 }
 
@@ -53,7 +57,9 @@ export default function Stage({
   onFocusField,
   onTryExample,
   onCreate,
+  onDescribe,
   isDraft,
+  notice,
   children,
 }: Props) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
@@ -87,24 +93,7 @@ export default function Stage({
   const drawKey = spec ? JSON.stringify(spec.brief) + "|" + (spec.photo ? "photo" : "nophoto") + "|" + spec.fictional : "none";
 
   if (empty || !spec) {
-    return (
-      <section className="stage stage--empty" aria-label="Start">
-        <div className="viewport" id="stage-panel">
-          <div className="empty">
-            <h1 className="display">Make your matchday posts</h1>
-            <p>Enter the score and what happened. You get a feed image, a story image and a ready-to-edit caption.</p>
-            <div className="empty__actions">
-              <button type="button" className="btn btn--primary btn--touch" onClick={onCreate}>
-                Start with my match
-              </button>
-              <button type="button" className="btn btn--quiet btn--touch" onClick={onTryExample}>
-                Try a fictional example
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-    );
+    return <StartScreen onMake={onDescribe} onFillIn={onCreate} onExample={onTryExample} />;
   }
 
   return (
@@ -133,6 +122,11 @@ export default function Stage({
 
         <Tabs.Content asChild value={view} forceMount>
           <div id="stage-panel" ref={viewportRef} className={`viewport ${full && view !== "copy" ? "viewport--full" : ""}`}>
+            {notice && view !== "copy" && (
+              <p className="stage__notice" role="status">
+                {notice}
+              </p>
+            )}
             {view === "copy" && <div className="sheet">{children}</div>}
             {/* Canvases stay mounted on the Caption tab so downloads always work. */}
             <div hidden={view === "copy"} style={{ display: view === "copy" ? "none" : "contents" }}>

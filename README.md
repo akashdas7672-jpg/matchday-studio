@@ -2,7 +2,7 @@
 
 A local Next.js app that turns a **checked match brief** into an **editable publishing pack** for a grassroots football club's volunteer social lead.
 
-**Workflow:** enter the match details → the images update as you type → check the facts → write the post → edit → download.
+**Workflow:** describe the match in a sentence (or fill in the details) → the images update as you type → check the facts → write the post → edit → download.
 
 The screen shows one next step at a time (Start with my match → Next: write the post → Write the post → Download). See [DESIGN.md](DESIGN.md) for the visual system.
 
@@ -33,7 +33,7 @@ Other commands:
 
 ```bash
 npm run typecheck   # tsc --noEmit
-npm test            # vitest (46 tests)
+npm test            # vitest
 npm run build       # production build
 npm start           # serve the production build
 ```
@@ -51,7 +51,8 @@ The key is read on the server only ([lib/anthropic.ts](lib/anthropic.ts)). It is
 
 ## Interface
 
-- **Start screen**: a headline, one sentence, **Start with my match** (primary) and **Try a fictional example**. The details form stays hidden until you start.
+- **Start screen**: a headline, a short **Your club** field and a large **What happened?** box, one primary button (**Make my post**) and two links (**Fill in the details myself**, **See an example**). The details form stays hidden until you start.
+- **Make my post** runs a deterministic reader ([lib/describe.ts](lib/describe.ts), no AI, works without a key) over the description and lands on the graphic with the form open beside it. A line says how many details were filled in; blank required fields are highlighted "Needed" and anything the reader had to interpret (relative dates like "Saturday", inferred years, names re-cased from lowercase, sponsor spelling, a score with no result word) is highlighted "Check this". A highlight clears when that field is edited. The reader only fills the form: Check the facts still runs before anything is written.
 - **Top bar**: wordmark, the current result, a small "Fictional example" tag when relevant, **Start over** (confirmed in place: "Clear everything? Clear / Keep"), and the single primary action for the current step.
 - **Tabs**: Feed post · Story · Caption & script. On desktop an **Actual size** toggle inspects the image at 100%; phones always fit. Clicking part of an image opens and focuses the matching field (mouse shortcut; the form is the keyboard route).
 - **Match details** panel: four groups (Result, What happened, Next game, Sponsor/colours/photo). One group is open at a time; the others show a one-line summary. A group with a problem shows "N to fix".
@@ -89,6 +90,12 @@ Goal: a first-time user knows what to do within five seconds. No logic, validati
 | Main, 375px | 9 | 7 | 1 → 1 |
 
 Counts are visible buttons, links, fields and tabs, including the skip link and form fields below the fold, excluding the six invisible click areas on the image. Measured with the same headless-Chrome script before and after.
+
+## Describe your match: what the reader extracts
+
+Only what is clearly stated: result (won / drew / lost / beat / lost to / got battered), score (`2-2`, `2–2`, `2 all`, `two-one`, `3 nil`, `goalless`), opponent, scorers (`X and Y scored`, `X scored twice`, `goals from X (2) and Y`, own goals), home or away, match date, next opponent, next date and kick-off, sponsor. Scores are read from the club's point of view (`we lost 1-3` and `we lost 3-1` are both club 1, opponent 3). Scorers go into Moment 1 as `Scorers: Sam (2), Priya.` The brief has no ground name in a sentence, so Ground and the other two moments are always left for the volunteer.
+
+Anything unclear stays blank: a draw with unequal scores, two different opponents, a run-on sentence where a scorer and the opponent can't be told apart, "next week", a weekday that disagrees with a date, "Sam scored an own goal". [tests/describe.test.ts](tests/describe.test.ts) states, for each phrasing, what must be read and what must stay blank.
 
 ## Labels
 

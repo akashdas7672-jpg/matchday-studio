@@ -32,3 +32,29 @@ export function parseIsoDate(value: string): Date | null {
   if (!isValidIsoDate(value)) return null;
   return new Date(`${value}T12:00:00Z`);
 }
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** YYYY-MM-DD from parts, or null if the day does not exist. */
+export function isoFromParts(year: number, month: number, day: number): string | null {
+  const iso = `${year}-${pad(month)}-${pad(day)}`;
+  return isValidIsoDate(iso) ? iso : null;
+}
+
+/** Calendar arithmetic on a valid ISO day (timezone-safe). */
+export function addDays(iso: string, days: number): string {
+  const d = parseIsoDate(iso);
+  if (!d) return iso;
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** 0 = Sunday … 6 = Saturday. */
+export function weekdayOf(iso: string): number {
+  return parseIsoDate(iso)?.getUTCDay() ?? 0;
+}
+
+/** Today on the user's own calendar (not UTC), as YYYY-MM-DD. */
+export function localIsoToday(now = new Date()): string {
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}

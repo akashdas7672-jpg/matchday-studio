@@ -13,9 +13,29 @@ export interface FocusRequest {
   nonce: number;
 }
 
+/** Highlight left by "Make my post": a required field left blank, or a value to double-check. */
+export type Flag = "blank" | "check";
+
+/** Every field key, in the order the form shows them. */
+export const FIELD_ORDER = [
+  "clubName", "opponent", "clubScore", "opponentScore", "homeAway", "matchDate", "venue",
+  "notes.0", "notes.1", "notes.2",
+  "nextFixture.opponent", "nextFixture.homeAway", "nextFixture.date", "nextFixture.time", "nextFixture.venue",
+  "sponsorName", "sponsorWording",
+];
+
+/** Current value of a dotted field key such as "notes.1" or "nextFixture.date". */
+export function fieldValue(form: FormState, key: string): string {
+  const value = key.split(".").reduce<unknown>((v, k) => (v && typeof v === "object" ? (v as Record<string, unknown>)[k] : undefined), form);
+  return value === undefined || value === null ? "" : String(value);
+}
+
+const FLAG_TEXT: Record<Flag, string> = { blank: "Needed", check: "Check this" };
+
 interface Props {
   form: FormState;
   errors: Record<string, string>;
+  flags?: Record<string, Flag>;
   photo: PhotoState | null;
   onChange: (next: FormState) => void;
   onPhoto: (photo: PhotoState | null) => void;
@@ -42,6 +62,7 @@ export const fieldId = (field: string) => `field-${field}`;
 export default function Inspector({
   form,
   errors,
+  flags = {},
   photo,
   onChange,
   onPhoto,
@@ -103,12 +124,18 @@ export default function Inspector({
   const f = (key: string) => ({
     id: fieldId(key),
     "aria-invalid": errors[key] ? true : undefined,
-    "aria-describedby": errors[key] ? `${fieldId(key)}-err` : undefined,
+    "aria-describedby": errors[key] ? `${fieldId(key)}-err` : flags[key] ? `${fieldId(key)}-flag` : undefined,
+    "data-flag": flags[key],
   });
+  // An error wins over a highlight; a highlight is a quieter "look here".
   const err = (k: string) =>
     errors[k] ? (
       <span className="error" id={`${fieldId(k)}-err`} role="alert">
         {errors[k]}
+      </span>
+    ) : flags[k] ? (
+      <span className={`flag flag--${flags[k]}`} id={`${fieldId(k)}-flag`}>
+        {FLAG_TEXT[flags[k]]}
       </span>
     ) : null;
 
@@ -130,6 +157,7 @@ export default function Inspector({
   };
 
   const errorCountIn = (group: Group) => Object.keys(errors).filter((k) => groupForField(k) === group).length;
+  const flagCountIn = (group: Group) => Object.keys(flags).filter((k) => groupForField(k) === group && !errors[k]).length;
   const filledNotes = form.notes.filter((n) => n.trim()).length;
   const summary: Record<Group, string> = {
     facts: form.clubName.trim() && form.opponent.trim() ? `${form.clubName.trim()} ${form.clubScore || 0}–${form.opponentScore || 0} ${form.opponent.trim()}` : "Not filled in yet",
@@ -140,13 +168,14 @@ export default function Inspector({
   const ORDER: Group[] = ["facts", "story", "fixture", "brand"];
   const groupHead = (group: Group, title: string) => {
     const n = errorCountIn(group);
+    const c = flagCountIn(group);
     return (
       <button type="button" className="group__head" aria-expanded={open[group]} aria-controls={`group-${group}`} onClick={() => setOpenGroup(open[group] ? null : group)}>
         <span className="group__title">
           <span className="display">{title}</span>
           {!open[group] && <small className="group__summary">{summary[group]}</small>}
         </span>
-        {n ? <small className="group__err">{n} to fix</small> : null}
+        {n ? <small className="group__err">{n} to fix</small> : c ? <small className="group__flag">{c} to check</small> : null}
       </button>
     );
   };
@@ -214,6 +243,7 @@ export default function Inspector({
                   <option value="home">Home</option>
                   <option value="away">Away</option>
                 </select>
+                {err("homeAway")}
               </div>
               <div className="field">
                 <label htmlFor={fieldId("matchDate")}>Date</label>
@@ -271,6 +301,7 @@ export default function Inspector({
                   <option value="home">Home</option>
                   <option value="away">Away</option>
                 </select>
+                {err("nextFixture.homeAway")}
               </div>
             </div>
             <div className="row">
