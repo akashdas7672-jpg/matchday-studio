@@ -1,0 +1,386 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import ExportTray, { type ExportKey, type ExportReadiness } from "@/components/ExportTray";
+import Inspector, { type FocusRequest } from "@/components/Inspector";
+import PackEditor, { currentCopyProblems } from "@/components/PackEditor";
+import ReviewPanel, { type LiveStatus, type Mode } from "@/components/ReviewPanel";
+import Stage, { type View, type Which, type Zoom } from "@/components/Stage";
+import Toolbar, { modeText } from "@/components/Toolbar";
+import { hasErrors, runChecks, type Finding } from "@/lib/checks";
+import { buildCopyPackText } from "@/lib/copyPack";
+import { factGuard } from "@/lib/factGuard";
+import { draftBrief, parseForm, toForm, type FormState } from "@/lib/form";
+import { slug } from "@/lib/format";
+import { BLANK_BRIEF } from "@/lib/sample";
+import { GenerateErrorSchema, GenerateResponseSchema, PackCopySchema, describeCopyIssues, type Brief, type Pack, type PackCopy } from "@/lib/schemas";
+import { clearSession, loadExampleSession, type PhotoState, type SessionState } from "@/lib/session";
+import { generateTemplatePack } from "@/lib/templates";
+
+const BLANK_JSON = JSON.stringify(toForm(BLANK_BRIEF));
+
+export default function Page() {
+  const [form, setForm] = useState<FormState>(() => toForm(BLANK_BRIEF));
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [photo, setPhoto] = useState<PhotoState | null>(null);
+  const [started, setStarted] = useState(false);
+  const [brief, setBrief] = useState<Brief | null>(null); // checked snapshot used for copy
+  const [findings, setFindings] = useState<Finding[]>([]);
+  const [checked, setChecked] = useState(false);
+  const [mode, setMode] = useState<Mode>("sample");
+  const [liveStatus, setLiveStatus] = useState<LiveStatus | null>(null);
+  const [pack, setPack] = useState<Pack | null>(null);
+  const [copy, setCopy] = useState<PackCopy | null>(null);
+  const [reviewing, setReviewing] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [genError, setGenError] = useState<string | null>(null);
+  const [view, setView] = useState<View>("result");
+  const [zoom, setZoom] = useState<Zoom>("fit");
+  const [exportOpen, setExportOpen] = useState(false);
+  const [inspectorOpen, setInspectorOpen] = useState(false);
+  const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
+  const [rendered, setRendered] = useState<Record<Which, boolean>>({ result: false, story: false });
+  const [fonts, setFonts] = useState({ settled: false, loaded: false });
+  const [statuses, setStatuses] = useState<Partial<Record<ExportKey, string>>>({});
+  const [copied, setCopied] = useState(false);
+
+  const resultRef = useRef<HTMLCanvasElement | null>(null);
+  const storyRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    fetch("/api/status")
+      .then((r) => r.json())
+      .then((j: LiveStatus) => setLiveStatus({ liveConfigured: Boolean(j.liveConfigured), model: String(j.model) }))
+      .catch(() => setLiveStatus({ liveConfigured: false, model: "unknown" }));
+  }, []);
+
+  // Deep links for demos and recordings: ?example=1 loads the fictional match, ?view=story opens the story.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("example") === "1") {
+      applySession(loadExampleSession(currentSession()));
+      setStarted(true);
+    }
+    const v = params.get("view");
+    if (v === "story" || v === "copy" || v === "result") setView(v);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const blank = JSON.stringify(form) === BLANK_JSON;
+  const empty = blank && !started && !photo;
+  const parsed = useMemo(() => parseForm(form), [form]);
+  const liveBrief = parsed.brief; // current form as a brief, if valid
+  const previewBrief = useMemo<Brief>(() => liveBrief ?? draftBrief(form), [liveBrief, form]);
+  const photoUsed = photo?.permissionConfirmed ? photo.image : null;
+  const spec = useMemo(() => ({ brief: previewBrief, photo: photoUsed, fictional: previewBrief.demo }), [previewBrief, photoUsed]);
+  const edited = Boolean(pack && copy && JSON.stringify(copy) !== JSON.stringify(pack.copy));
+  // Copy is stale when the checked facts no longer match the form, including when the form is currently incomplete.
+  const stale = Boolean(pack && brief && (!liveBrief || JSON.stringify(liveBrief) !== JSON.stringify(brief)));
+
+  const currentSession = (): SessionState => ({ form, errors, photo, pack, copy, checked, step: "brief" });
+  const applySession = (next: SessionState) => {
+    setForm(next.form);
+    setErrors(next.errors);
+    setPhoto(next.photo);
+    setPack(next.pack);
+    setCopy(next.copy);
+    setChecked(next.checked);
+    setBrief(null);
+    setFindings([]);
+    setReviewing(false);
+    setGenError(null);
+    setStatuses({});
+  };
+  const confirmReplaceEdits = () =>
+    !edited || window.confirm("You have edited the copy by hand. This will replace those edits. Continue?");
+
+  const loadExample = () => {
+    if (!confirmReplaceEdits()) return;
+    applySession(loadExampleSession(currentSession()));
+    setStarted(true);
+    setView((v) => (v === "copy" ? "result" : v));
+  };
+  // Start over is confirmed in place by the toolbar / inspector control, so no popup here.
+  const startBlank = () => {
+    applySession(clearSession(currentSession()));
+    setStarted(false);
+    setView("result");
+  };
+  const createMine = () => {
+    setStarted(true);
+    focusField("clubName");
+  };
+
+  const updateForm = (next: FormState) => {
+    setForm(next);
+    if (Object.keys(errors).length) setErrors(parseForm(next).errors);
+  };
+
+  const focusField = (field: string) => {
+    if (window.matchMedia("(max-width: 899px)").matches) setInspectorOpen(true);
+    setFocusRequest({ field, nonce: Date.now() });
+  };
+
+  /** Snapshot the current form as the checked brief and run the pre-generation checks. */
+  const recheck = useCallback(() => {
+    const { brief: b, errors: errs } = parseForm(form);
+    setErrors(errs);
+    if (!b) return null;
+    setBrief(b);
+    setFindings(runChecks(b));
+    setChecked(false);
+    setGenError(null);
+    setReviewing(true);
+    return b;
+  }, [form]);
+
+  // Keep the checked brief in sync while the user is on the Copy tab without a pack yet.
+  useEffect(() => {
+    if (view !== "copy") return;
+    if (pack && !reviewing) return;
+    const { brief: b } = parseForm(form);
+    if (b && JSON.stringify(b) !== JSON.stringify(brief)) {
+      setBrief(b);
+      setFindings(runChecks(b));
+      setChecked(false);
+    }
+    if (!b && brief) {
+      setBrief(null);
+      setFindings([]);
+      setChecked(false);
+    }
+  }, [view, form, pack, reviewing, brief]);
+
+  const generate = useCallback(async () => {
+    if (!brief || hasErrors(findings)) return;
+    setLoading(true);
+    setGenError(null);
+    try {
+      let next: Pack;
+      if (mode === "sample") {
+        const templateCopy = generateTemplatePack(brief);
+        const schemaIssues = describeCopyIssues(templateCopy);
+        if (schemaIssues.length) throw new Error(`Template output failed the output schema: ${schemaIssues.join("; ")}`);
+        const parsedCopy = PackCopySchema.parse(templateCopy);
+        const guard = factGuard(brief, parsedCopy);
+        if (!guard.ok) throw new Error(`Template output failed consistency checks: ${guard.problems.join(" ")}`);
+        next = { copy: parsedCopy, source: "sample-template", generatedAt: new Date().toISOString() };
+      } else {
+        const res = await fetch("/api/generate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(brief) });
+        const json: unknown = await res.json().catch(() => null);
+        if (!res.ok) {
+          const err = GenerateErrorSchema.safeParse(json);
+          throw new Error(err.success ? `${err.data.error.message} (${err.data.error.code})` : `Server returned ${res.status}.`);
+        }
+        const ok = GenerateResponseSchema.safeParse(json);
+        if (!ok.success) throw new Error("The server response did not match the expected shape.");
+        const guard = factGuard(brief, ok.data.pack);
+        if (!guard.ok) throw new Error(`Live output failed consistency checks in the browser: ${guard.problems.join(" ")}`);
+        next = { copy: ok.data.pack, source: "live-ai", model: ok.data.model, generatedAt: new Date().toISOString() };
+      }
+      setPack(next);
+      setCopy(next.copy);
+      setReviewing(false);
+      setStatuses((s) => ({ ...s, text: undefined }));
+    } catch (e) {
+      setGenError(e instanceof Error ? e.message : "Generation failed.");
+    } finally {
+      setLoading(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [brief, findings, mode, edited]);
+
+  const regenerate = () => {
+    // Regeneration always goes back through the checkpoint, which warns inline
+    // that generating replaces manual edits. Nothing is lost until Generate is pressed.
+    recheck();
+  };
+
+  const stamp = () => new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  const saveBlob = (blob: Blob, filename: string) => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const copyText = () => (brief && pack && copy ? buildCopyPackText(brief, pack, copy, edited, edited ? currentCopyProblems(brief, copy) : []) : "");
+  const clubSlug = slug(previewBrief.clubName);
+
+  const download = (key: ExportKey) => {
+    if (key === "text") {
+      const text = copyText();
+      if (!text) return;
+      saveBlob(new Blob([text], { type: "text/plain;charset=utf-8" }), `${clubSlug}-copy-pack.txt`);
+      setStatuses((s) => ({ ...s, text: `Download started · ${stamp()}` }));
+      return;
+    }
+    const canvas = key === "result" ? resultRef.current : storyRef.current;
+    if (!canvas) {
+      setStatuses((s) => ({ ...s, [key]: "Artwork is not rendered yet." }));
+      return;
+    }
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        setStatuses((s) => ({ ...s, [key]: "Could not encode the PNG." }));
+        return;
+      }
+      saveBlob(blob, key === "result" ? `${clubSlug}-result-1080x1350.png` : `${clubSlug}-story-1080x1920.png`);
+      setStatuses((s) => ({ ...s, [key]: `Download started · ${stamp()} · ${Math.round(blob.size / 1024)} KB` }));
+    }, "image/png");
+  };
+  const copyAll = async () => {
+    const text = copyText();
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setStatuses((s) => ({ ...s, text: "Clipboard access was blocked. Use the .txt download instead." }));
+    }
+  };
+
+  const readiness: ExportReadiness = {
+    fontsSettled: fonts.settled,
+    fontsLoaded: fonts.loaded,
+    resultRendered: rendered.result,
+    storyRendered: rendered.story,
+    briefValid: Boolean(liveBrief),
+  };
+  const match = empty
+    ? null
+    : { club: previewBrief.clubName, clubScore: previewBrief.clubScore, opponentScore: previewBrief.opponentScore, opponent: previewBrief.opponent };
+  const statusSub = empty
+    ? null
+    : [previewBrief.demo ? "Fictional example" : liveBrief ? "Facts complete" : `${Object.keys(parsed.errors).length} required fields missing`, pack ? (edited ? "copy edited" : "copy generated") : "no copy yet"].join(" · ");
+
+  const incomplete = Object.entries(parsed.errors).map(([field, message]) => ({ field, message }));
+  const showReview = !pack || reviewing;
+
+  return (
+    <div className="app">
+      <a className="skip" href="#stage-panel">
+        Skip to artwork
+      </a>
+      <Toolbar
+        match={match}
+        statusSub={statusSub}
+        mode={mode}
+        liveStatus={liveStatus}
+        onLoadExample={loadExample}
+        onStartBlank={startBlank}
+        onExport={() => setExportOpen(true)}
+        exportEnabled={!empty}
+      />
+      <main className="main">
+        <Stage
+          view={view}
+          onView={(v) => {
+            setView(v);
+            if (v === "copy" && !pack) recheck();
+          }}
+          zoom={zoom}
+          onZoom={setZoom}
+          spec={empty ? null : spec}
+          empty={empty}
+          resultRef={resultRef}
+          storyRef={storyRef}
+          onRendered={(which, settled, loaded) => {
+            setRendered((r) => (r[which] ? r : { ...r, [which]: true }));
+            setFonts((f) => (f.settled === settled && f.loaded === loaded ? f : { settled, loaded }));
+          }}
+          onFocusField={focusField}
+          onTryExample={loadExample}
+          onCreate={createMine}
+          isDraft={!liveBrief}
+        >
+          {showReview ? (
+            <ReviewPanel
+              brief={brief}
+              incomplete={incomplete}
+              findings={findings}
+              checked={checked}
+              onChecked={setChecked}
+              mode={mode}
+              onMode={(m) => {
+                setMode(m);
+                setGenError(null);
+              }}
+              liveStatus={liveStatus}
+              photoUsed={Boolean(photoUsed)}
+              loading={loading}
+              error={genError}
+              onGenerate={generate}
+              onFocusField={focusField}
+              hasExistingPack={Boolean(pack)}
+              edited={edited}
+              onKeepCopy={pack ? () => setReviewing(false) : undefined}
+            />
+          ) : (
+            brief &&
+            pack &&
+            copy && (
+              <PackEditor
+                brief={brief}
+                pack={pack}
+                copy={copy}
+                edited={edited}
+                loading={loading}
+                stale={stale}
+                mode={mode}
+                onCopyChange={setCopy}
+                onReset={() => setCopy(pack.copy)}
+                onRegenerate={regenerate}
+                onRecheck={() => recheck()}
+                onOpenExport={() => setExportOpen(true)}
+              />
+            )
+          )}
+        </Stage>
+        <Inspector
+          form={form}
+          errors={errors}
+          photo={photo}
+          onChange={(next) => {
+            setStarted(true);
+            updateForm(next);
+          }}
+          onPhoto={setPhoto}
+          focusRequest={focusRequest}
+          onFocusHandled={() => setFocusRequest(null)}
+          statusText={`${modeText(mode, liveStatus)}. Artwork updates as you type; copy is generated only from the Copy tab.`}
+          mobileOpen={inspectorOpen}
+          onClose={() => setInspectorOpen(false)}
+          onLoadExample={loadExample}
+          onStartBlank={startBlank}
+        />
+        <nav className="bottombar" aria-label="Preview or edit">
+          <button type="button" className={`btn ${inspectorOpen ? "btn--ghost" : ""}`} aria-pressed={!inspectorOpen} onClick={() => setInspectorOpen(false)}>
+            Preview
+          </button>
+          <button type="button" className={`btn ${inspectorOpen ? "" : "btn--ghost"}`} aria-pressed={inspectorOpen} onClick={() => setInspectorOpen(true)}>
+            Edit
+          </button>
+        </nav>
+      </main>
+      <ExportTray
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        readiness={readiness}
+        hasPack={Boolean(pack && copy && brief)}
+        edited={edited}
+        problems={brief && copy ? currentCopyProblems(brief, copy) : []}
+        fictional={previewBrief.demo}
+        clubSlug={clubSlug}
+        statuses={statuses}
+        onDownload={download}
+        onCopyText={copyAll}
+        copied={copied}
+      />
+    </div>
+  );
+}

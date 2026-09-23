@@ -1,0 +1,103 @@
+import { describe, expect, it } from "vitest";
+import { RESULT_H, RESULT_W, drawResultGraphic } from "@/lib/graphics/result";
+import { STORY_H, STORY_W, drawStoryGraphic } from "@/lib/graphics/story";
+import { themeFor } from "@/lib/graphics/common";
+import { makeBrief } from "./helpers";
+
+/**
+ * A recording 2D context: every drawing call is a no-op, measureText uses the
+ * same 0.4em-per-glyph model as the text tests, and fillText calls are logged
+ * so we can assert what ended up on the artwork.
+ */
+function mockContext() {
+  const texts: string[] = [];
+  const state: Record<string, unknown> = { font: "", fillStyle: "", textAlign: "left", textBaseline: "alphabetic" };
+  const gradient = { addColorStop: () => undefined };
+  const ctx = new Proxy(
+    {},
+    {
+      get(_t, prop: string) {
+        if (prop in state) return state[prop];
+        if (prop === "measureText")
+          return (text: string) => ({ width: text.length * Number(/(\d+)px/.exec(String(state.font))?.[1] ?? 16) * 0.4 });
+        if (prop === "fillText") return (text: string) => void texts.push(text);
+        if (prop === "createLinearGradient") return () => gradient;
+        return () => undefined;
+      },
+      set(_t, prop: string, value) {
+        state[prop] = value;
+        return true;
+      },
+    },
+  ) as unknown as CanvasRenderingContext2D;
+  return { ctx, texts };
+}
+
+const fields = (regions: Array<{ field: string }>) => regions.map((r) => r.field);
+
+describe("artwork renderers", () => {
+  it("keep the export dimensions", () => {
+    expect([RESULT_W, RESULT_H]).toEqual([1080, 1350]);
+    expect([STORY_W, STORY_H]).toEqual([1080, 1920]);
+  });
+
+  it("result graphic draws the facts and returns regions for the editable fields", () => {
+    const { ctx, texts } = mockContext();
+    const b = makeBrief();
+    const regions = drawResultGraphic(ctx, { brief: b, photo: null, fictional: true });
+    expect(texts).toContain("RIVERSIDE ATHLETIC");
+    expect(texts).toContain("HARBOURSIDE ROVERS");
+    expect(texts).toContain("2  1");
+    expect(texts).toContain("WIN");
+    expect(texts).toContain("Proudly supported by Bramley's Bakery");
+    expect(texts).toContain("FICTIONAL EXAMPLE · NOT A REAL RESULT");
+    expect(fields(regions)).toEqual(expect.arrayContaining(["clubName", "opponent", "clubScore", "venue", "matchDate", "sponsorWording"]));
+    for (const r of regions) {
+      expect(r.x).toBeGreaterThanOrEqual(0);
+      expect(r.y).toBeGreaterThanOrEqual(0);
+      expect(r.x + r.w).toBeLessThanOrEqual(RESULT_W + 1);
+      expect(r.y + r.h).toBeLessThanOrEqual(RESULT_H + 1);
+    }
+  });
+
+  it("story graphic draws all three notes and the next fixture inside the safe area", () => {
+    const { ctx, texts } = mockContext();
+    const b = makeBrief();
+    const regions = drawStoryGraphic(ctx, { brief: b, photo: null, fictional: false });
+    const joined = texts.join(" ");
+    for (const n of b.notes) expect(joined).toContain(n.split(" ")[0]);
+    expect(joined).toContain("OAKFIELD TOWN");
+    expect(texts).not.toContain("FICTIONAL EXAMPLE · NOT A REAL RESULT");
+    expect(fields(regions)).toEqual(expect.arrayContaining(["notes.0", "notes.1", "notes.2", "nextFixture.opponent", "sponsorWording", "clubScore"]));
+    const sponsor = regions.find((r) => r.field === "sponsorWording")!;
+    expect(sponsor.y + sponsor.h).toBeLessThanOrEqual(1620);
+    const header = regions.find((r) => r.field === "matchDate")!;
+    expect(header.y).toBeGreaterThanOrEqual(230);
+  });
+
+  it("uses a photo composition when a photo is supplied", () => {
+    const { ctx } = mockContext();
+    const fakePhoto = { width: 1200, height: 800 } as unknown as CanvasImageSource;
+    const regions = drawResultGraphic(ctx, { brief: makeBrief(), photo: fakePhoto, fictional: false });
+    expect(fields(regions)).toContain("photo");
+  });
+
+  it("keeps club colours in the artwork theme and never injects the app accent", () => {
+    const t = themeFor(makeBrief({ colours: { primary: "#0B3D2E", accent: "#FFD400" } }));
+    expect(t.primary).toBe("#0B3D2E");
+    expect(t.accent).toBe("#FFD400");
+    expect(JSON.stringify(t).toUpperCase()).not.toContain("D7FF3F");
+  });
+
+  it("falls back to ink for the accent when it is unreadable on the background", () => {
+    const t = themeFor(makeBrief({ colours: { primary: "#14213D", accent: "#141F3A" } }));
+    expect(t.accentOnPrimary).toBe(t.ink);
+  });
+
+  it("handles a 0-0 draw and very long names without throwing", () => {
+    const { ctx, texts } = mockContext();
+    drawResultGraphic(ctx, { brief: makeBrief({ clubScore: 0, opponentScore: 0, clubName: "Riverside Athletic Community Football Club Reserves 2nd XI" }), photo: null, fictional: false });
+    expect(texts).toContain("DRAW");
+    expect(texts).toContain("0  0");
+  });
+});
