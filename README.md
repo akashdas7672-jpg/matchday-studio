@@ -53,16 +53,17 @@ The key is read on the server only ([lib/anthropic.ts](lib/anthropic.ts)). It is
 
 - **Start screen**: a headline, a short **Your club** field and a large **What happened?** box, one primary button (**Make my post**) and two links (**Fill in the details myself**, **See an example**). The details form stays hidden until you start.
 - **Make my post** runs a deterministic reader ([lib/describe.ts](lib/describe.ts), no AI, works without a key) over the description and lands on the graphic with the form open beside it. A line says how many details were filled in; blank required fields are highlighted "Needed" and anything the reader had to interpret (relative dates like "Saturday", inferred years, names re-cased from lowercase, sponsor spelling, a score with no result word) is highlighted "Check this". A highlight clears when that field is edited. The reader only fills the form: Check the facts still runs before anything is written.
-- **Top bar**: wordmark, the current result, a small "Fictional example" tag when relevant, **Start over** (confirmed in place: "Clear everything? Clear / Keep"), and the single primary action for the current step.
-- **Tabs**: Feed post · Story · Caption & script. On desktop an **Actual size** toggle inspects the image at 100%; phones always fit. Clicking part of an image opens and focuses the matching field (mouse shortcut; the form is the keyboard route).
-- **Match details** panel: four groups (Result, What happened, Next game, Sponsor/colours/photo). One group is open at a time; the others show a one-line summary. A group with a problem shows "N to fix".
+- **Top bar**: wordmark and a scoreboard for the current match, a small "Fictional example" tag when relevant, **Start over** (confirmed in place: "Clear everything? Clear / Keep"), and the single primary action for the current step.
+- **Tabs**: Feed post · Story · Caption & script, plus **Style** (switches both graphics between Scoreline and Classic) and, on desktop, **Actual size** to inspect the image at 100%; phones always fit. Clicking part of an image opens and focuses the matching field (mouse shortcut; the form is the keyboard route).
+- **The build**: after Make my post the graphic builds in over 600ms (score, then scorers, then next game). Reduced motion shows it complete.
+- **Match details** panel: four groups (Result, What happened, Next game, Sponsor/colours/photo). One group is open at a time; the others show a one-line summary. A group with a problem shows "N to fix"; one with highlights from Make my post shows "N to check".
 - **Caption & script tab**: first *Check the facts* (a table of exactly what the post will be written from, with any problem shown in the row it concerns, a "These facts are correct" tick, and **Write the post**), then the editor.
 - **Editor**: caption, voiceover script (with "about N seconds read aloud"), next game post. Warnings appear only when the current text has a problem. "Edited by you", **Undo my edits** and **Show the original version** appear only after you edit.
-- **Download** dialog: feed image, story image, text file, copy text. A status line appears only while images are getting ready or fonts failed.
-- **Mobile** (< 900px): preview first, **Edit details** opens the form full-screen (44px targets, Escape or Done to close), Start over sits at the bottom of the form.
+- **Download** dialog: feed image, story image, text file, copy text. A status line appears only while images are getting ready or fonts failed. Each download stamps a "Downloaded at" check on its row, and a toast confirms it.
+- **Phones** (< 900px): the graphic fills the screen; a sticky bottom bar holds **Edit details** and the one primary button; the form is a bottom sheet (handle, backdrop, Escape or Done to close, 48px targets); Start over sits at the bottom of the form.
 - Deep links for recordings: `/?example=1` loads the fictional match; `&view=story` or `&view=copy` opens that tab.
 
-App colours come from the product palette. Image colours are the club's own and are never recoloured to match the app.
+App colours come from the "Floodlit" palette in [DESIGN.md](DESIGN.md): a night-time pitch for the workspace, paper for the facts and the text, one volt accent. Image colours are the club's own and are never recoloured to match the app.
 
 ### Third-party UI libraries considered
 
@@ -148,7 +149,7 @@ Nothing is shown while the text is fine. Editing in a number, a quotation or a s
 
 ## Graphics
 
-Both graphics are drawn with the Canvas 2D API at full export resolution and scaled with CSS for preview, so the PNG you download is exactly what you see. Layout is deterministic: same brief, same pixels. Long names shrink to fit, then ellipsize at a minimum size; notes wrap up to three lines on story cards. Without a photo the layout is typography-led. Fonts are Khand (headings) and Hind (body) from Google Fonts, with Arial Narrow/Impact and Helvetica/Arial fallbacks if fonts cannot load.
+Both graphics are drawn with the Canvas 2D API at full export resolution and scaled with CSS for preview, so the PNG you download is exactly what you see. Layout is deterministic: same brief, same pixels. There are two styles. **Scoreline** (default) is a scoreboard: result word, one row per team with the score in a block, the first match moment, the next game. **Classic** is the original centred layout. Its export is guarded by a draw-call trace snapshot ([tests/renderTrace.test.ts](tests/renderTrace.test.ts)) recorded before Scoreline was added. The build animation draws partial layers only in the preview; every export is the full draw. Long names shrink to fit, then ellipsize at a minimum size; notes wrap up to three lines on story cards. Without a photo the layout is typography-led. Fonts are Barlow Condensed (headings) and Instrument Sans (body) from Google Fonts, with Arial Narrow/Impact and Helvetica/Arial fallbacks if fonts cannot load.
 
 ## Project layout
 
@@ -166,7 +167,8 @@ components/
   ReviewPanel.tsx        Check the facts: table with inline issues, confirmation, AI opt-in + cost note
   PackEditor.tsx         Caption editor: read-aloud time, warnings only when needed, original version
   ExportTray.tsx         Download dialog (Radix Dialog)
-  GraphicCanvas.tsx      Real canvas at export size, reports regions + font state
+  GraphicCanvas.tsx      Real canvas at export size, reports regions + font state, plays the build animation
+  StartScreen.tsx        Your club, What happened?, Make my post, live example graphic
 lib/
   schemas.ts             Zod schemas for brief and pack
   checks.ts              Pre-generation contradiction / injection checks
@@ -174,7 +176,8 @@ lib/
   templates.ts           Sample-mode deterministic copy
   prompt.ts              System prompt + data disclosure lists
   anthropic.ts           Server-side Anthropic adapter
-  graphics/              text fitting (incl. two-line names), result + story renderers returning hit regions
+  describe.ts            "Describe your match" reader (deterministic, no AI)
+  graphics/              text fitting (incl. two-line names), Classic result + story renderers, Scoreline renderers (scoreline.ts), build layers
 tests/                   vitest suite
 ```
 

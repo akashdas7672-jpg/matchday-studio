@@ -23,7 +23,9 @@ It is single-user, single-session and local. It is not a scheduling tool, a CMS 
 - **Download dialog** for the feed image, story image and a text file, disabled until fonts have settled and both canvases have rendered. The text file records how it was written, whether it was edited and what the checks found.
 - **Privacy controls:** photo never leaves the browser, API disclosure before live generation, nothing logged server-side except error codes, no posting anywhere.
 - **Simple, responsive UI** at 375, 768 and 1440: the form is hidden on the start screen, form groups open one at a time, fact problems appear inside the row they concern, plain-English labels, keyboard focus, 44px touch targets, skip link. No decorative animation.
-- **Tooling:** typecheck clean, 81 vitest tests passing, production build compiles (first-load JS 167 kB).
+- **Describe your match** (added 23 Sept, evening): one or two typed sentences fill the form deterministically; blanks and anything interpreted are highlighted; Check the facts is unchanged. See the README for what it reads and what it leaves blank.
+- **Design pass "Floodlit"** (23 Sept, evening): night workspace with paper documents, scoreboard header, split start screen with the live example, a second graphic style (Scoreline, now the default) behind a Style toggle, a 600ms build animation after Make my post, phone-first bottom bar and bottom sheet, designed loading/error/success states. Classic exports are proven unchanged by a draw-call trace snapshot. See DESIGN.md.
+- **Tooling:** typecheck clean, 130 vitest tests passing, production build compiles.
 
 ### Built but never exercised end to end
 
