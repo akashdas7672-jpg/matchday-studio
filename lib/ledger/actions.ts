@@ -1,0 +1,161 @@
+import { newId, type RandomBytes } from "./ids";
+import { CHANNEL_NAMES, checkLink, platformFits, PLATFORM_NAMES } from "./links";
+import type { Asset, AssetKind, Deal, Deliverable, Evidence, Ledger, Placement } from "./schema";
+import { deliverablesFor, placementState } from "./status";
+
+/**
+ * Everything that changes the season, as pure functions: each returns a new
+ * season and never edits the one it was given. Stages are not set here; they
+ * follow from the records (lib/ledger/status.ts).
+ */
+
+export interface Clock {
+  /** ISO timestamp for "now". */
+  now: () => string;
+  random?: RandomBytes;
+}
+
+export const systemClock: Clock = { now: () => new Date().toISOString() };
+
+const idAt = (kind: Parameters<typeof newId>[0], clock: Clock) => newId(kind, Date.parse(clock.now()), clock.random);
+
+export type Result<T> = { ok: true; ledger: Ledger; value: T } | { ok: false; error: string };
+
+/* ---------------- Deals and promises ---------------- */
+
+export function addDeal(l: Ledger, deal: Omit<Deal, "id" | "createdAt">, clock: Clock = systemClock): Result<Deal> {
+  if (!l.sponsors.some((s) => s.id === deal.sponsorId)) return { ok: false, error: "Add the sponsor first." };
+  const org = l.organisations.find((o) => o.id === deal.orgId);
+  if (!org || org.kind === "team") return { ok: false, error: "A deal belongs to a club or a whole league." };
+  const created: Deal = { ...deal, id: idAt("deal", clock), createdAt: clock.now() };
+  return { ok: true, ledger: { ...l, deals: [...l.deals, created] }, value: created };
+}
+
+/** A line of the contract a person has confirmed. Unconfirmed suggestions never reach the season. */
+export type ConfirmedLine = Omit<Deliverable, "id" | "dealId" | "confirmedAt">;
+
+export function confirmDeliverables(l: Ledger, dealId: string, lines: ConfirmedLine[], clock: Clock = systemClock): Result<Deliverable[]> {
+  const deal = l.deals.find((d) => d.id === dealId);
+  if (!deal) return { ok: false, error: "That deal isn't in the season." };
+  if (lines.some((x) => !x.confirmedBy.trim())) return { ok: false, error: "Each promise needs the name of the person who confirmed it." };
+  if (deal.contract) {
+    const contract = deal.contract.text.replace(/\s+/g, " ");
+    const missing = lines.find((x) => !contract.includes(x.clause.quote.replace(/\s+/g, " ").trim()));
+    if (missing) return { ok: false, error: `"${missing.what}" quotes words that aren't in the contract.` };
+  }
+  const created = lines.map((x) => ({ ...x, id: idAt("deliverable", clock), dealId, confirmedAt: clock.now() }));
+  return { ok: true, ledger: { ...l, deliverables: [...l.deliverables, ...created] }, value: created };
+}
+
+/* ---------------- Made: every download ---------------- */
+
+export interface MadeThing {
+  kind: AssetKind;
+  contentHash: string;
+  style: Asset["style"];
+  clubId: string;
+  matchDate: string;
+  label: string;
+  sponsorIds: string[];
+}
+
+/**
+ * Records a download and the promises it counts towards (Planned). Only
+ * promises of the sponsors actually shown on it count. Downloading the same
+ * bytes again adds nothing.
+ */
+export function recordDownload(l: Ledger, made: MadeThing, clock: Clock = systemClock): Result<{ asset: Asset; placements: Placement[] }> {
+  const existing = l.assets.find((a) => a.contentHash === made.contentHash && a.kind === made.kind);
+  if (existing) return { ok: true, ledger: l, value: { asset: existing, placements: l.placements.filter((p) => p.assetId === existing.id) } };
+  const asset: Asset = { ...made, id: idAt("asset", clock), createdAt: clock.now() };
+  const shown = new Set(made.sponsorIds);
+  const dealSponsor = new Map(l.deals.map((d) => [d.id, d.sponsorId]));
+  const placements: Placement[] = deliverablesFor(l, made.clubId, made.matchDate, made.kind)
+    .filter((d) => shown.has(dealSponsor.get(d.dealId) ?? ""))
+    .map((d) => ({ id: idAt("placement", clock), assetId: asset.id, deliverableId: d.id, createdAt: clock.now(), note: "" }));
+  return { ok: true, ledger: { ...l, assets: [...l.assets, asset], placements: [...l.placements, ...placements] }, value: { asset, placements } };
+}
+
+/** A delivery the app didn't make (an LED board, a programme advert), logged by hand. It still needs a link to count. */
+export function logByHand(l: Ledger, deliverableId: string, note: string, clock: Clock = systemClock): Result<Placement> {
+  if (!l.deliverables.some((d) => d.id === deliverableId)) return { ok: false, error: "That promise isn't in the season." };
+  const placement: Placement = { id: idAt("placement", clock), assetId: null, deliverableId, createdAt: clock.now(), note: note.trim().slice(0, 200) };
+  return { ok: true, ledger: { ...l, placements: [...l.placements, placement] }, value: placement };
+}
+
+/* ---------------- Posted: a live link ---------------- */
+
+/**
+ * Records the live link for something made. One link serves every promise
+ * the thing counts towards, as long as the platform can prove that promise
+ * (an Instagram link can't prove a Facebook promise). No link, no delivery.
+ */
+export function recordLink(l: Ledger, placementIds: string[], rawUrl: string, postedAt: string, clock: Clock = systemClock): Result<{ created: Evidence[]; skipped: string[] }> {
+  const check = checkLink(rawUrl);
+  if (!check.ok) return { ok: false, error: check.reason };
+  const created: Evidence[] = [];
+  const skipped: string[] = [];
+  for (const pid of placementIds) {
+    const p = l.placements.find((x) => x.id === pid);
+    const d = p && l.deliverables.find((x) => x.id === p.deliverableId);
+    if (!p || !d) continue;
+    if (!platformFits(d.channel, check.platform)) {
+      skipped.push(`${d.what}: needs a ${CHANNEL_NAMES[d.channel]} link, not ${PLATFORM_NAMES[check.platform]}.`);
+      continue;
+    }
+    if (placementState(l, p).stage !== "planned") continue; // already has a live link
+    created.push({ id: idAt("evidence", clock), placementId: p.id, url: check.url, platform: check.platform, postedAt, recordedAt: clock.now(), review: { status: "pending" } });
+  }
+  if (created.length === 0) return { ok: false, error: skipped[0] ?? "Nothing here is waiting for a link." };
+  return { ok: true, ledger: { ...l, evidence: [...l.evidence, ...created] }, value: { created, skipped } };
+}
+
+/* ---------------- Proven: a named person checked it ---------------- */
+
+/**
+ * Confirms or turns down a link (and the same link recorded for the thing's
+ * other promises). Only a named person can do it, and only once per link:
+ * a turned-down post goes back to waiting for a link.
+ */
+export function reviewLink(l: Ledger, evidenceId: string, decision: "confirmed" | "rejected", reviewer: string, clock: Clock = systemClock, note = ""): Result<Evidence[]> {
+  const by = reviewer.trim();
+  if (!by) return { ok: false, error: "Add your name so the sponsor knows who checked it." };
+  const target = l.evidence.find((e) => e.id === evidenceId);
+  if (!target) return { ok: false, error: "That link isn't in the season." };
+  if (target.review.status !== "pending") return { ok: false, error: "That link has already been checked." };
+  const assetOf = (e: Evidence) => l.placements.find((p) => p.id === e.placementId)?.assetId ?? e.placementId;
+  const group = l.evidence.filter((e) => e.review.status === "pending" && e.url === target.url && assetOf(e) === assetOf(target));
+  const at = clock.now();
+  const reviewed = new Set(group.map((e) => e.id));
+  const evidence = l.evidence.map((e) => (reviewed.has(e.id) ? { ...e, review: { status: decision, by, at, note: note.trim().slice(0, 300) } } : e));
+  return { ok: true, ledger: { ...l, evidence }, value: evidence.filter((e) => reviewed.has(e.id)) };
+}
+
+/* ---------------- Results and settings ---------------- */
+
+export function setResult(l: Ledger, dealId: string, result: Deal["result"]): Ledger {
+  return { ...l, deals: l.deals.map((d) => (d.id === dealId ? { ...d, result } : d)) };
+}
+
+export function setReviewer(l: Ledger, name: string): Ledger {
+  return { ...l, settings: { ...l.settings, reviewerName: name.trim().slice(0, 80) } };
+}
+
+/* ---------------- Organisations and sponsors ---------------- */
+
+export function addOrganisation(l: Ledger, org: Omit<Ledger["organisations"][number], "id">, clock: Clock = systemClock): Result<Ledger["organisations"][number]> {
+  const parent = org.parentId ? l.organisations.find((o) => o.id === org.parentId) : null;
+  const fits = org.kind === "league" ? org.parentId === null : (org.kind === "club" && parent?.kind === "league") || (org.kind === "team" && parent?.kind === "club");
+  if (!fits) return { ok: false, error: "A club belongs to a league, and a team to a club." };
+  const created = { ...org, id: idAt("organisation", clock) };
+  return { ok: true, ledger: { ...l, organisations: [...l.organisations, created] }, value: created };
+}
+
+export function addSponsor(l: Ledger, sponsor: Omit<Ledger["sponsors"][number], "id">, clock: Clock = systemClock): Result<Ledger["sponsors"][number]> {
+  const name = sponsor.name.trim();
+  if (!name) return { ok: false, error: "The sponsor needs a name." };
+  const existing = l.sponsors.find((s) => s.name.toLowerCase() === name.toLowerCase());
+  if (existing) return { ok: true, ledger: l, value: existing };
+  const created = { ...sponsor, name, id: idAt("sponsor", clock) };
+  return { ok: true, ledger: { ...l, sponsors: [...l.sponsors, created] }, value: created };
+}
