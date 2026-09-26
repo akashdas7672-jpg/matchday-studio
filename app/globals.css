@@ -288,6 +288,59 @@ p {
   font-size: 22px;
   font-weight: 900;
 }
+/* Moment 3: split-flap tiles. The hinge line is always there; leaves exist only mid-flip. */
+.flap {
+  position: relative;
+  overflow: hidden;
+}
+.flap::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+.flap__leaf {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50%;
+  overflow: hidden;
+  background: var(--night-3);
+  backface-visibility: hidden;
+  pointer-events: none;
+}
+.flap__leaf--top {
+  top: 0;
+  transform-origin: 50% 100%;
+  z-index: 2;
+}
+.flap__leaf--bottom {
+  top: 50%;
+  transform-origin: 50% 0%;
+  z-index: 2;
+}
+.flap__leaf--under {
+  z-index: 1;
+}
+.flap__face {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 200%;
+  display: grid;
+  place-items: center;
+}
+.flap__leaf--bottom .flap__face {
+  top: -100%;
+}
+.flap__leaf--top .flap__face {
+  top: 0;
+}
+
 .toolbar__actions {
   display: flex;
   gap: 8px;

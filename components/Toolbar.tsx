@@ -1,5 +1,6 @@
 "use client";
 
+import FlapNumber from "./FlapNumber";
 import StartOver from "./StartOver";
 
 export interface PrimaryAction {
@@ -35,8 +36,8 @@ export default function Toolbar({ match, fictional, primary, onStartOver }: Prop
         <div className="scoreboard" aria-label={`${match.club} ${match.clubScore}–${match.opponentScore} ${match.opponent}`}>
           <span className="scoreboard__team">{match.club}</span>
           <span className="scoreboard__score" aria-hidden="true">
-            <b>{match.clubScore}</b>
-            <b>{match.opponentScore}</b>
+            <FlapNumber value={match.clubScore} />
+            <FlapNumber value={match.opponentScore} />
           </span>
           <span className="scoreboard__team">{match.opponent}</span>
           {fictional && <span className="quiet-tag">Fictional example</span>}
