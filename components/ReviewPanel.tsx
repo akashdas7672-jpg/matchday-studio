@@ -213,7 +213,6 @@ export default function ReviewPanel({
 
       <div className="actions">
         <button type="button" className="btn btn--primary btn--touch" disabled={!canGenerate} onClick={onGenerate} aria-busy={loading}>
-          {loading && <span className="spinner" aria-hidden="true" />}
           {primaryLabel}
         </button>
         {onKeepCopy ? (

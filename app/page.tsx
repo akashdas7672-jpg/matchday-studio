@@ -14,6 +14,7 @@ import { describedForm, parseMatchDescription } from "@/lib/describe";
 import { factGuard } from "@/lib/factGuard";
 import { draftBrief, parseForm, toForm, type FormState } from "@/lib/form";
 import type { Layout } from "@/lib/graphics/common";
+import { DUR } from "@/lib/motion";
 import { slug } from "@/lib/format";
 import { BLANK_BRIEF } from "@/lib/sample";
 import { GenerateErrorSchema, GenerateResponseSchema, PackCopySchema, describeCopyIssues, type Brief, type Pack, type PackCopy } from "@/lib/schemas";
@@ -60,7 +61,7 @@ export default function Page() {
   };
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 2600);
+    const t = setTimeout(() => setToast(null), 3 * DUR.hero + DUR.fast); // hold, then exit (matches --toast-hold)
     return () => clearTimeout(t);
   }, [toast]);
 

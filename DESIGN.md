@@ -55,9 +55,44 @@ Contrast: text-2 on night surface 8.9:1, text on paper 17:1, accent ink on volt 
 The Style toggle switches both graphics. Both styles use the same fitting rules and are deterministic. The preview canvas is the export.
 
 ## Motion
-- **The build (the demo moment).** After Make my post the frame settles in (420ms), then the graphic builds: score (0–280ms), scorers (180–440ms), next game (340–600ms). Each layer fades in and rises 36px. It is drawn by the renderer itself, so the final frame is exactly the export. The "We filled in N details" notice slides in once the build ends.
-- Panels and sheets 260ms; hover and selection 160ms; buttons press down 1px.
-- `prefers-reduced-motion` removes all of it: the graphic appears complete and the toast simply shows.
+Matchday Studio should move like a broadcast graphics package: things arrive with weight, land on a beat and then stay still. **Every animation has one job**: guide attention, confirm an action, or show cause and effect. If a movement can't name its job, it doesn't ship.
+
+### Tokens
+Defined once in `lib/motion.ts` and mirrored in `app/globals.css` (a test keeps them identical). No one-off durations or curves anywhere else.
+
+| Token | Value | Use |
+|---|---|---|
+| `--dur-fast` | 150ms | Hover, press, selection, small confirmations, every exit |
+| `--dur-base` | 280ms | One thing arriving or moving: flaps, the result word, panels, sheet snaps, cross-morphs |
+| `--dur-hero` | 800ms | One-off scene moments: floodlights warming up, start screen to stage |
+| `--ease-out` | `cubic-bezier(0.2, 0.8, 0.2, 1)` | Snappy: presses, hovers, exits, small slides |
+| `--ease-spring` | `linear(…)` from a damped spring (stiffness 200, damping 17, ~9% overshoot) | Arrivals that land: result word, flaps, stamp, toast, sheet snap. Falls back to `cubic-bezier(0.34, 1.4, 0.64, 1)` without `linear()` support |
+| `--ease-inout` | `cubic-bezier(0.65, 0, 0.35, 1)` | Large moves: shared-element morph, wipes, style cross-morph |
+
+Derived, not new tokens: sequences step on a **75ms stagger grid** (half of fast). The sheet's fling uses the same spring, seeded with the finger's velocity. The loading skeleton cycles every 2 × hero.
+
+### Rules
+- Animate only `transform` and `opacity` (and pixels inside the canvas). Nothing animates size, position or colour through layout.
+- Nothing blocks input. Every sequence can be interrupted: clicking the graphic skips the build, typing cancels demo mode, a drag grabs the sheet mid-flight.
+- Nothing loops forever except the loading skeleton while AI writing runs.
+- The export never contains motion. The build plays over the canvas, and its final frame is the export draw itself.
+- `prefers-reduced-motion`: everything is instant, or a single fast fade where a change would otherwise be missed. Demo mode fills the text at once.
+- Budget: steady ~60fps with Chrome CPU throttling at 4× on a 375px viewport. Sequences run on the compositor (Web Animations on transform and opacity), so main-thread work never stalls a moment in flight.
+
+### Tech
+CSS transitions and keyframes for states, the Web Animations API for sequences and physics, the View Transitions API for shared-element and cross-morph moments (with a Web Animations fallback), and the existing canvas renderer for everything inside the graphic. No animation library.
+
+### The moments
+| # | Moment | Job | Motion |
+|---|---|---|---|
+| 1 | **The build** after Make my post | Show cause and effect: your sentence becomes this graphic | A broadcast reveal, 1200ms, click to skip. Score tiles flip like a scoreboard (base, spring, one stagger apart) · the result word slams in (base, spring, from 150% scale) · scorers slide in one by one (base, out, one stagger apart) · the next-game bar wipes across (base, in-out) · one volt flash sweeps the frame, "full time" (fast). Then the canvas draws the export frame and the overlays are removed. |
+| 2 | **Start → stage** | Guide attention: the example you looked at becomes your post | The example graphic morphs into the stage graphic's position and size (hero, in-out), a shared-element view transition. Fallback: the same move with Web Animations. |
+| 3 | **Scoreboard header** | Confirm the edit: the header follows the score as you type | Each score tile is a split-flap: the old number's top flap falls, the new one's bottom flap drops into place (fast + base, spring). |
+| 4 | **Style toggle** | Show cause and effect: same facts, new composition | Classic ↔ Scoreline cross-morph: the old style scales up slightly and fades, the new one settles in from 98% (base, in-out). |
+| 5 | **The pitch** | Set the scene once, then add depth | Floodlights warm up on first load (hero: a quick sodium flicker, then full). Desktop with a mouse only: stripes and floodlights drift a few px with the pointer (4px stripes, 8px lights). Never on phones or touch. |
+| 6 | **Micro-interactions** | Confirm actions | Buttons compress to 97% on press (fast, out) and spring back. "Check this" fields pulse once when they appear, then stay still. The Downloaded ✓ stamp lands with weight (base, spring, from 160% and −6°). The toast slides up and settles (base, spring), then leaves (fast). |
+| 7 | **Phone bottom sheet** | Direct manipulation: the form is a physical sheet | Follows the finger 1:1 with rubber-banding past the top; on release it projects the fling and snaps to closed, half or full with a velocity-seeded spring (base). The backdrop tracks the sheet. |
+| 8 | **Demo mode** `/?demo=1` | For recording the demo video | Types the club and the example sentence at human speed (with small pauses at punctuation), presses Make my post, and the build plays. Only with the URL flag. Any real input cancels it. |
 
 ## States
 - **Empty:** the start screen; "Some details are missing, so placeholders are shown" as a quiet pill under a draft graphic.
