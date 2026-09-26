@@ -6,6 +6,8 @@ A local Next.js app that turns a **checked match brief** into an **editable publ
 
 The screen shows one next step at a time (Make my post → Next: write the post → Write the post → Download). See [DESIGN.md](DESIGN.md) for the visual system.
 
+**Sponsors** (the second area, header link) turns the posts into a season-long record for each sponsor: **contract → content → proof → renewal**. See [Sponsors](#sponsors-contract--content--proof--renewal) below and [PLAN.md](PLAN.md).
+
 **Outputs**
 
 | # | Output | How it is made |
@@ -136,6 +138,38 @@ The browser validates the result against the same `PackCopySchema` and runs the 
 
 Nothing is shown while the text is fine. Editing in a number, a quotation or a statistics word that isn't in the match details shows "Check these before posting" with the specific problems; **Undo my edits** restores the checked version. The downloaded text file records whether it was edited and what the checks found.
 
+## Sponsors: contract → content → proof → renewal
+
+Two areas share one page: **Matchday** (unchanged, plus one prompt) and **Sponsors**. Switching keeps the match you're working on.
+
+1. **Add a deal.** Sponsor, your club or the whole league, term, optional value, and the contract: paste it, or upload `.txt`/`.md`. PDFs and Word files are refused with a "copy and paste the text" instruction: no PDF library (pdf.js is about 2 MB) and never OCR. No written contract? Paste the email where it was agreed.
+2. **Confirm what was promised.** The contract sits on paper beside suggested lines.
+   - Suggestions come from common phrasing, without AI: "sixteen (16) Instagram posts", "4 posts on X", "logo on all matchday graphics", "LED board at 12 home games", programme, website, newsletter, kit.
+   - Select any other words in the contract to add them, or type or paste them.
+   - Every line quotes its clause word for word, and a person ticks each one and gives their name.
+   - With `ANTHROPIC_API_KEY`, **Suggest with AI** also appears. Any proposal whose quote isn't in the contract is rejected (Club Desk's validator). The contract is scanned for instruction-like text and sent as data.
+3. **Watch it fill.**
+   - Every download from Matchday is recorded (SHA-256 of the file) against the promises it counts towards: the sponsors shown on it, their active deals, that kind of post.
+   - Graphics add partner sponsors and optional logos from the deals automatically. A graphic with one text sponsor and no logo draws exactly as before.
+   - After a download that counts, the download panel asks **"Posted it? Paste the link"**. The link is checked by its shape for its platform and never visited.
+   - Under Sponsors, **Links to check** takes one tap to confirm (as a named person) or turn down, with Undo. **Waiting for links** lists what's made but not live.
+   - Things the app doesn't make (LED board, programme) are logged by hand on the deal.
+4. **Share the report.** One sponsor, read-only, figures as of a date:
+   - promised, made, posted and checked per promise, every post with its link and who checked it, and one measured result per deal (entered by hand with its source);
+   - renewal questions, and a methodology footer;
+   - downloads as a self-contained HTML file (no scripts or remote loads; prints to PDF) and as Markdown.
+   - With a key, an AI summary is available but only used if every sentence with a figure cites a row (Sponsor Proof's claim-checker).
+
+**The rule:** stages are derived, never typed. Promised → Made → Posted (a live link) → Checked (a named person confirmed it). Nothing counts as delivered without a checkable link.
+
+**Where the data lives:** the season (deals, promises, what was made, links, checks, logos) is kept in this browser's IndexedDB and survives a reload. **Export season file / Import season file** move it between devices as versioned, Zod-validated JSON. **Delete all data on this device** wipes it. Photos are never stored. Ids are prefixed ULIDs so the same records can move to a server later.
+
+**Example season:** **Load the example season** (Sponsors, empty device) loads a fictional league, Bramley's Bakery (the 7-promise contract in [public/demo](public/demo/bramleys-bakery-sponsorship-2026-27.txt)) and Millbrook Hardware Co. (a league deal), with eight matchdays of posts at every stage. Its links are made up and never clickable. The Matchday example (5 Sep 2026) is the next match, so the loop continues there.
+
+**Reused code** (copied with an origin line, logic unchanged, tests ported):
+- From Sponsor Proof, in `lib/proof`: status calculation, as-of dates, exact sums, review, report, narrative claim-checks and the AI narrative adapter.
+- From Club Desk, in `lib/contract`: chunking, verbatim-quote validation and the injection scan.
+
 ## Safety and data handling
 
 - **Notes are data, not instructions.** Templates quote them verbatim, the canvas draws them as text, and the prompt wraps them in a `<brief>` data block with an explicit instruction to treat them as data. Instruction-like text (e.g. “ignore previous instructions”, links) triggers a review-step warning so the editor can remove it.
@@ -146,6 +180,7 @@ Nothing is shown while the text is fine. Editing in a number, a quotation or a s
 - **Photos stay local.** The permissioned adult-player photo is read into browser memory, drawn onto the canvas, and discarded on reload. It is never uploaded or sent to the AI. You must tick the permission confirmation before it is used.
 - **No real logos or scraping.** The app never fetches external club assets. Colours are user-supplied hex values.
 - **No automatic posting.** Exports are local downloads and clipboard copies only.
+- **Links are never fetched.** Post links are checked by their shape for each platform; a person opens them. Nothing is scraped, and no paid service is used. The two optional AI routes (`/api/contract`, `/api/summary`) answer 503 without a key and never create a client.
 - **Nothing is logged.** The server logs error codes only, never brief contents.
 
 ## Graphics
@@ -160,6 +195,8 @@ app/
   layout.tsx, globals.css (tokens in DESIGN.md)
   api/generate/route.ts  Live AI endpoint (server only)
   api/status/route.ts    Tells the UI whether Live mode is configured
+  api/contract/route.ts  Optional AI promise suggestions, quote-checked (key only)
+  api/summary/route.ts   Optional AI report summary, claim-checked in the browser (key only)
 components/
   Toolbar.tsx            Wordmark, result, fictional tag, Start over, one primary action
   StartOver.tsx          In-place "Clear everything?" confirmation
@@ -170,6 +207,8 @@ components/
   ExportTray.tsx         Download dialog (Radix Dialog)
   GraphicCanvas.tsx      Real canvas at export size, reports regions + font state, plays the build animation
   StartScreen.tsx        Your club, What happened?, Make my post, live example graphic
+  SeasonProvider.tsx     The season in IndexedDB, saved in order, kept in step across tabs
+  sponsors/              Sponsors area: home and work lists, Add a deal, confirm promises, deal, report
 lib/
   schemas.ts             Zod schemas for brief and pack
   checks.ts              Pre-generation contradiction / injection checks
@@ -178,7 +217,12 @@ lib/
   prompt.ts              System prompt + data disclosure lists
   anthropic.ts           Server-side Anthropic adapter
   describe.ts            "Describe your match" reader (deterministic, no AI)
-  graphics/              text fitting (incl. two-line names), Classic result + story renderers, Scoreline renderers (scoreline.ts), build layers
+  graphics/              text fitting (incl. two-line names), Classic result + story renderers, Scoreline renderers (scoreline.ts), build layers, sponsor strip partners and logos (sponsors.ts)
+  ledger/                The season: Zod schemas, ids, link checks, derived stages, pure actions, storage, season file, bridge to lib/proof
+  contract/              Contract reading: suggestions, clause refs, quote location; Club Desk ports; model adapter
+  proof/                 Sponsor Proof ports (calculation, dates, sums, review, report, narrative, AI adapter)
+  sponsors/              Report and renewal pack, work lists, sponsors on graphics, formatting
+  demo/                  The fictional example season and contract
 tests/                   vitest suite
 ```
 
@@ -193,7 +237,11 @@ Manual (in-app browser): main flow at desktop and mobile widths, canvas export d
 - The consistency guard is heuristic. It catches invented digits, quotes and common statistics words, but it cannot verify that prose claims are true; a test documents that a swapped scorer passes. The volunteer remains the editor.
 - The score-context check relies on nearby words ("half-time", "down", "final score"…). Unusual phrasing may produce a warning where none is needed, or miss context; it never lets an impossible score through.
 - Live mode has not been exercised against a real API key in this environment; the adapter follows the current Anthropic SDK structured-output pattern and error classes, and the UI surfaces every failure path.
-- No persistence: reloading clears the brief, pack and photo by design.
+- The match itself still isn't saved: reloading clears the brief, pack and photo by design. The sponsor season is saved (IndexedDB) and survives reloads.
+- The season lives on one device until exported; there are no accounts or shared links yet (the data model is ready for them).
+- A link's "posted" date is the day it was pasted.
+- PDF contracts aren't read (copy and paste the text); scanned contracts never will be (no OCR).
+- The AI promise suggestions and AI report summary have not been run against a real key; both are covered by tests with a stubbed model, and both are refused without a key.
 - One layout family per graphic; no alternative templates yet.
 - Fonts load from Google Fonts at runtime; offline, the fallback stack is used and graphics look slightly different.
 - Single language (British English).

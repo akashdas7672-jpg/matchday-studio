@@ -2,6 +2,22 @@
 
 Prepared 23 September 2026, updated the same day after the simplification pass. Status: local MVP, not deployed, no real users yet. Built between 9 and 23 September 2026 in four passes (build, repair, redesign, simplification). The code is in git: `550da47` is the pre-simplification snapshot. Where I say "verified", the README's "What was tested, and how" section has the specifics.
 
+## Update, 26 September 2026: the sponsor loop
+
+Matchday Studio is now one loop: **contract → content → proof → renewal**. It has a second area, **Sponsors**, and the plan is in `PLAN.md`.
+
+- **The season.** Deals, promises, what was made, live links and who checked them are kept in IndexedDB on the device. Export and import move it as a versioned season file.
+- **Contracts.** Promises are drawn from the contract, word for word, and a person confirms each one.
+- **Content.** Every Matchday download is recorded against the promises it counts towards. Graphics add partner sponsors and logos from the deals.
+- **Proof.** A pasted live link (never fetched) plus a named person's one-tap check proves each post.
+- **Renewal.** A per-sponsor report as of a date exports as self-contained HTML and Markdown.
+- **Reused code.** The status calculation, report and claim-checks were ported from Sponsor Proof, and contract chunking, quote validation and the injection scan from Club Desk. Their tests came too.
+- **Verification.** 354 tests pass, typecheck and build are clean, and the full loop was recorded on the example season.
+- **Control counts.** Every Matchday screen has +1 control (the Sponsors link). The "Posted it?" prompt adds +1 after a download that counts for a sponsor.
+- **Untested:** the two new AI paths (promise suggestions, report summary) have never run against a real key.
+
+Everything below is the 23 September brief, unchanged.
+
 ## 1. The problem and who it is for
 
 A volunteer running social media for a grassroots football club has, after every match, the same forty-minute chore: turn a handful of facts (score, scorers, venue, next fixture, sponsor) into a result graphic, a story graphic, a caption, a short voiceover script and a "come to the next game" line. They usually do it on a phone, late, with no design skills, and they get it wrong in embarrassing ways: wrong score on the graphic, misspelt sponsor, a scorer credited who did not score.

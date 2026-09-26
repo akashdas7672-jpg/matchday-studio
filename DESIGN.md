@@ -48,8 +48,11 @@ Contrast: text-2 on night surface 8.9:1, text on paper 17:1, accent ink on volt 
 
 **Phones.** The graphic fills the screen. A sticky bottom bar holds **Edit details** and the one primary button. The form is a bottom sheet (86% height, handle, backdrop, Done, Escape). On Check the facts the sheet's own action row is the sticky bar. The primary button leaves the header on phones so there is only ever one.
 
+**Sponsors area.** Same night workspace, a column up to 1040px. Screen titles are display type (44, 34 on phones) with a back link above. The contract is a **paper** sheet (sticky beside the lines on desktop, a capped scrolling panel on phones); suggested promises are marked in warn-amber, ticked ones in volt (a selection), confirmed ones in green. Promise lines are raised night panels with one tick each: "Matches the contract". Progress is a **fill bar**: solid green = checked, green stripes = live and waiting for a check, outline = made but not posted, empty track = still to do; the same facts are always written underneath, so colour is never the only signal. Checked tallies use display numerals like the scoreboard, and green, never volt, since volt stays for the one main action. The report is a document: a night cover with the volt kit stripe, then paper.
+
 ## Graphics: two styles, one set of facts
 - **Scoreline** (default): a scoreboard. Result word first in the club accent, one row per team with the score in a block (winner's block in the accent), the first match moment (after Make my post, the scorers), the next game bar, the sponsor strip.
+- **Sponsor strip with partners.** When the season's deals put more sponsors on a graphic, the strip keeps the main sponsor's line (with its logo, if any) on the left, and the partners on the right after a hairline, under a small tracked PARTNER(S) label: logo, then name, separated by middle dots. With one text sponsor and no logo the strip is untouched.
 - **Classic**: the original centred composition. Its export is pixel-stable, and a draw-call trace test proves it.
 
 The Style toggle switches both graphics. Both styles use the same fitting rules and are deterministic. The preview canvas is the export.

@@ -43,3 +43,14 @@ Post to any platform, fetch or scrape links, call the Anthropic API without a ke
 
 ## Done means
 All existing and ported tests green, plus new tests for derived statuses and "no link, no delivery"; typecheck and build; control counts on existing screens unchanged except the prompt (and the area link, flagged); Sponsors screenshots at 375 and 1440; a recorded run of the full loop on demo data; pushed.
+
+## Outcome (26 Sep 2026)
+All six steps shipped as planned, one commit each.
+- **Area link:** it adds 1 control to every Matchday screen, as flagged above.
+- **The "Posted it?" prompt:** it adds 1 control, only after a download that counts for a sponsor.
+- **Report:** it uses Sponsor Proof's calculation, and its claim-checker for the AI summary. The recap template (`lib/proof/report.ts`) is ported and tested but isn't the export, because:
+  - it says "commitments" and "evidence";
+  - it loads Google Fonts, and the brief asked for plain English and a self-contained file.
+  - `lib/sponsors/report.ts` renders the same figures in plain words instead.
+- **"Half a season":** read as a part-delivered deal, because the example match (5 Sep 2026) had to fall inside the deal's term for the loop to continue. The example has eight matchdays (July–August), with every promise part-way.
+- **Not built:** PDF reading, as planned. The AI paths are tested only with a stubbed model: no key was available, and none was used.
