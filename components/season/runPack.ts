@@ -1,6 +1,7 @@
 "use client";
 
 import { drawCard } from "@/lib/graphics/cards";
+import { CRICKET_FEED_H, CRICKET_STORY_H, CRICKET_W, drawCricketResult } from "@/lib/graphics/cricket";
 import { ensureFonts } from "@/lib/graphics/fonts";
 import { RESULT_H, RESULT_W, drawResultGraphic } from "@/lib/graphics/result";
 import type { SponsorLogo, SponsorMarks } from "@/lib/graphics/sponsors";
@@ -77,6 +78,12 @@ export async function runPack(plan: PackPlan, onProgress: (done: number, total: 
         (job.format === "feed" ? drawResultGraphic : drawStoryGraphic)(ctx, { ...job.spec, sponsors: marks ? { feed: marks, story: marks } : null });
         kind = job.format;
         date = job.spec.brief.matchDate;
+      } else if (job.kind === "cricket") {
+        canvas.width = CRICKET_W;
+        canvas.height = job.format === "feed" ? CRICKET_FEED_H : CRICKET_STORY_H;
+        drawCricketResult(ctx, { ...job.spec, result: { ...job.spec.result, strip: { ...job.spec.result.strip, marks } } });
+        kind = job.format;
+        date = job.matchDate;
       } else {
         canvas.width = 1080;
         canvas.height = 1350;
@@ -86,7 +93,7 @@ export async function runPack(plan: PackPlan, onProgress: (done: number, total: 
       }
       const data = await png(canvas);
       entries.push({ path: job.path, data });
-      if (job.sponsorIds.length) made.push({ kind, style: job.kind === "result" ? (job.spec.layout ?? "classic") : "card", contentHash: await sha256Hex(data), matchDate: date, label: job.path, sponsorIds: job.sponsorIds });
+      if (job.sponsorIds.length) made.push({ kind, style: job.kind === "result" || job.kind === "cricket" ? (job.spec.layout ?? "classic") : "card", contentHash: await sha256Hex(data), matchDate: date, label: job.path, sponsorIds: job.sponsorIds });
     }
     onProgress(++done, total);
     await new Promise((r) => setTimeout(r, 0)); // keep the page responsive

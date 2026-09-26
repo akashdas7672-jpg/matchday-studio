@@ -7,10 +7,10 @@
  * rules file, and adding its data to the match schema's union.
  */
 
-export const SPORTS = ["football"] as const;
+export const SPORTS = ["football", "cricket"] as const;
 export type Sport = (typeof SPORTS)[number];
 
-export const SPORT_NAMES: Record<Sport, string> = { football: "Football" };
+export const SPORT_NAMES: Record<Sport, string> = { football: "Football", cricket: "Cricket" };
 
 export type Side = "home" | "away";
 export const other = (s: Side): Side => (s === "home" ? "away" : "home");

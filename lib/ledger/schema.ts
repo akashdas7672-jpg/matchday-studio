@@ -2,6 +2,7 @@ import { z } from "zod";
 import { isValidIsoDate } from "../dates";
 import { idPattern, type IdKind } from "./ids";
 import { CHANNELS, PLATFORMS, checkLink } from "./links";
+import { CricketDataSchema } from "../sport/cricket/model";
 import { FootballDataSchema } from "../sport/football/model";
 import { SPORTS } from "../sport/types";
 
@@ -180,8 +181,32 @@ export const FootballPointsSchema = z.object({
   loss: z.number().int().min(0).max(10),
 });
 
+/** Cricket points vary by league; the default is the Kent Cricket League's 2026 playing conditions. Bonus points aren't worked out. */
+export const CricketPointsSchema = z.object({
+  win: z.number().int().min(0).max(40),
+  tie: z.number().int().min(0).max(40),
+  draw: z.number().int().min(0).max(40),
+  noResult: z.number().int().min(0).max(40),
+  abandoned: z.number().int().min(0).max(40),
+  loss: z.number().int().min(0).max(40),
+  concededWin: z.number().int().min(0).max(40),
+  concededLoss: z.number().int().min(0).max(40),
+});
+
+const CompetitionBase = {
+  id: id("competition"),
+  name: text(120),
+  kind: z.enum(["league", "cup", "friendly"]),
+  season: text(20),
+  leagueId: id("organisation").nullable().default(null),
+  youth: z.boolean().default(false),
+  teams: z.array(text(80)).max(60).default([]),
+  complete: z.object({ by: text(80), at: isoDateTime }).nullable().default(null),
+};
+
 /** A league, cup or friendlies. Points rules are set per competition. */
 export const CompetitionSchema = z.discriminatedUnion("sport", [
+  z.object({ ...CompetitionBase, sport: z.literal("cricket"), points: CricketPointsSchema }),
   z.object({
     id: id("competition"),
     sport: z.literal("football"),
@@ -235,7 +260,7 @@ const MatchBase = z.object({
 });
 
 export const MatchSchema = z
-  .discriminatedUnion("sport", [MatchBase.extend({ sport: z.literal("football"), football: FootballDataSchema })])
+  .discriminatedUnion("sport", [MatchBase.extend({ sport: z.literal("football"), football: FootballDataSchema }), MatchBase.extend({ sport: z.literal("cricket"), cricket: CricketDataSchema })])
   .refine((m) => (m.teamId === null) === (m.ourSide === null), { message: "Our side is set exactly when the match is one of our team's.", path: ["ourSide"] });
 
 /** Optional facts about a player the results can't know, entered by the club. */
@@ -289,6 +314,7 @@ export type Review = z.infer<typeof ReviewSchema>;
 export type Competition = z.infer<typeof CompetitionSchema>;
 export type Match = z.infer<typeof MatchSchema>;
 export type FootballMatch = Extract<Match, { sport: "football" }>;
+export type CricketMatch = Extract<Match, { sport: "cricket" }>;
 export type Player = z.infer<typeof PlayerSchema>;
 export type Flag = z.infer<typeof FlagSchema>;
 export type MatchSource = z.infer<typeof SourceSchema>;

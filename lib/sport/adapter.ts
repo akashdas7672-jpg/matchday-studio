@@ -63,6 +63,8 @@ export interface SportAdapter {
   hasResultGraphic(m: Match): boolean;
   /** "2–1" (home first). */
   scoreText(m: Match): string;
+  /** The match in one line for a card: "Riverside Athletic 2–1 Harbourside Rovers". */
+  matchLine(m: Match, locale: Locale): string;
   season(matches: Match[], ctx: SeasonContext): SeasonView;
   resultCaption(m: Match, ctx: CaptionContext): string;
   potmLine(m: Match, name: string, locale: Locale): string;

@@ -229,6 +229,15 @@ export function startDeal(l: Ledger, input: NewDeal, clock: Clock = systemClock)
   return addDeal(next, { sponsorId: sponsor.value.id, orgId, title, termStart: input.termStart, termEnd: input.termEnd, valuePence: input.valuePence, primary: input.primary, contract: input.contract, result: null }, clock);
 }
 
+/** A deal's sponsorship tier (title, powered by, associate, official partner): where the sponsor appears on each kind of graphic. */
+export function setDealTier(l: Ledger, dealId: string, tier: Deal["tier"]): Result<Deal> {
+  const deal = l.deals.find((d) => d.id === dealId);
+  if (!deal) return { ok: false, error: "That deal isn't in the season." };
+  const parsed = DealSchema.safeParse({ ...deal, tier });
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "That tier can't be set." };
+  return { ok: true, ledger: { ...l, deals: l.deals.map((d) => (d.id === dealId ? parsed.data : d)) }, value: parsed.data };
+}
+
 /** A sponsor's logo for graphics (null removes it). Stored with the season as a small image. */
 export function setSponsorLogo(l: Ledger, sponsorId: string, logo: Ledger["sponsors"][number]["logo"]): Result<Ledger["sponsors"][number]> {
   const sponsor = l.sponsors.find((s) => s.id === sponsorId);

@@ -16,6 +16,8 @@ export interface CaptionContext {
   /** Sponsor wording (title sponsor) and a "powered by" sponsor, per the placement rules. */
   sponsorWording: string | null;
   poweredBy: string | null;
+  /** Cricket: the match-ball sponsor, thanked in the caption (home matches, per their promise). */
+  matchBall?: string | null;
   /** A catch-up post for a match that happened earlier. */
   catchUp: boolean;
   hashtag: string | null;

@@ -2,7 +2,8 @@
 
 import { useId, useRef, useState } from "react";
 import { useSeason } from "@/components/SeasonProvider";
-import { setSponsorLogo } from "@/lib/ledger/actions";
+import { setDealTier, setSponsorLogo } from "@/lib/ledger/actions";
+import { INVENTORY, PLACEMENT, TIERS, TIER_NAMES, dealTier, type Tier } from "@/lib/sport/sponsorship";
 import { coversLine, money, sponsorName, termLine } from "@/lib/sponsors/format";
 import { dealSummary } from "@/lib/sponsors/summary";
 import type { Screen } from "./SponsorsArea";
@@ -18,6 +19,17 @@ export default function DealView({ dealId, onGo }: { dealId: string; onGo: (s: S
   const sponsor = sponsorName(ledger, deal.sponsorId);
   const logo = ledger.sponsors.find((x) => x.id === deal.sponsorId)?.logo ?? null;
   const [logoError, setLogoError] = useState<string | null>(null);
+  const tier = dealTier(deal);
+  // What the club's teams play decides what else it could sell (league deals: every sport in the league).
+  const org = ledger.organisations.find((o) => o.id === deal.orgId);
+  const sports = [...new Set(ledger.organisations.filter((o) => o.kind === "team" && o.sport && (o.parentId === org?.id || ledger.organisations.some((c) => c.id === o.parentId && c.parentId === org?.id))).map((o) => o.sport!))];
+  const promised = new Set(ledger.deliverables.filter((d) => d.dealId === deal.id).map((d) => d.channel));
+  const suggestions = sports.flatMap((sp) => INVENTORY[sp]).filter((x) => !promised.has(x.channel));
+  const where = (t: Tier) => {
+    const on = (["feed", "potm", "season"] as const).filter((k) => PLACEMENT[k][t] !== "none");
+    const names = { feed: "result graphics", potm: "player of the match cards", season: "season cards" };
+    return on.length ? `On ${on.map((k) => names[k]).join(", ")}${PLACEMENT.feed[t] === "main" ? ", named in captions" : PLACEMENT.feed[t] === "powered_by" ? ", as POWERED BY and in captions" : ""}.` : "Not on graphics.";
+  };
   const logoInput = useRef<HTMLInputElement | null>(null);
 
   const chooseLogo = async (file: File | undefined) => {
@@ -78,6 +90,29 @@ export default function DealView({ dealId, onGo }: { dealId: string; onGo: (s: S
         </div>
       </header>
 
+      <div className="sp-form sp-tier">
+        <div className="field">
+          <label htmlFor={`${uid}-tier`}>Tier</label>
+          <select
+            id={`${uid}-tier`}
+            value={tier}
+            onChange={(e) =>
+              update((l) => {
+                const done = setDealTier(l, deal.id, e.target.value as Tier);
+                return done.ok ? done.ledger : l;
+              })
+            }
+          >
+            {TIERS.map((x) => (
+              <option key={x} value={x}>
+                {TIER_NAMES[x]}
+              </option>
+            ))}
+          </select>
+          <span className="hint">{where(tier)}</span>
+        </div>
+      </div>
+
       <div className="sp-deal-view__share">
         <button type="button" className="btn btn--primary btn--touch" onClick={() => onGo({ name: "report", dealId })} disabled={s.promises === 0}>
           Share the report
@@ -104,6 +139,24 @@ export default function DealView({ dealId, onGo }: { dealId: string; onGo: (s: S
       <button type="button" className="linkbtn" onClick={() => onGo({ name: "confirm", dealId })}>
         Add another promise from the contract
       </button>
+
+      {suggestions.length > 0 && (
+        <section className="work-section" aria-labelledby={`${uid}-sell`}>
+          <div className="work-section__head">
+            <h3 id={`${uid}-sell`}>What else clubs like yours sell</h3>
+          </div>
+          <ul className="work">
+            {suggestions.map((x) => (
+              <li key={x.id} className="work__row">
+                <div className="work__main">
+                  <span className="work__label">{x.name}</span>
+                  <span className="work__meta">{x.note}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </section>
   );
 }

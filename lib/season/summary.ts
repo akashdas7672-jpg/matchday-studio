@@ -17,7 +17,7 @@ import { dateWords, rangeWords } from "./words";
 export function buildSummary(l: Ledger, plan: PackPlan, view: SeasonView, locale: Locale, today: string): string {
   const L = locale;
   const adapter = adapterFor(plan.sport);
-  const inPack = new Map(plan.jobs.filter((j) => j.kind === "result").map((j) => [j.kind === "result" ? j.matchId : "", j.kind === "result" && j.catchUp]));
+  const inPack = new Map(plan.jobs.flatMap((j) => (j.kind === "result" || j.kind === "cricket" ? [[j.matchId, j.catchUp] as const] : [])));
   const matches = l.matches.filter((m) => m.teamId === plan.team.id && m.reviewed && m.date >= plan.from && m.date <= plan.to).sort((a, b) => a.date.localeCompare(b.date));
   const resultWord = (m: (typeof matches)[number]) => {
     if (m.sport === "football") {
@@ -25,6 +25,11 @@ export function buildSummary(l: Ledger, plan: PackPlan, view: SeasonView, locale
       if (d.status === "postponed") return t("summary.status.postponed", {}, L);
       if (d.status === "abandoned") return t("summary.status.abandoned", {}, L);
       if (d.status === "awarded") return t("summary.status.awarded", { winner: d.awardedTo === "home" ? m.home : m.away }, L);
+    } else {
+      const d = m.cricket;
+      if (d.result === "abandoned") return t("summary.status.abandonedNoPlay", {}, L);
+      if (d.result === "conceded") return t("summary.status.conceded", { winner: d.winner === "home" ? m.home : m.away }, L);
+      if (!adapter.scoreText(m)) return t("summary.status.noResult", {}, L);
     }
     return `${OUTCOME_LETTER[adapter.outcome(m)]} · ${adapter.scoreText(m)}`;
   };
@@ -39,7 +44,7 @@ export function buildSummary(l: Ledger, plan: PackPlan, view: SeasonView, locale
 
   let table = "";
   if (plan.sport === "football") {
-    const comps = l.competitions.filter((c) => c.sport === "football" && c.kind === "league" && matches.some((m) => m.competitionId === c.id));
+    const comps = l.competitions.filter((c): c is Extract<typeof c, { sport: "football" }> => c.sport === "football" && c.kind === "league" && matches.some((m) => m.competitionId === c.id));
     const tables = comps.map((c) => ({ c, r: footballTable(c, l.matches.filter((m): m is FootballMatch => m.sport === "football")) }));
     const ok = tables.find((x) => x.r.ok);
     if (ok && ok.r.ok) {
@@ -48,6 +53,8 @@ export function buildSummary(l: Ledger, plan: PackPlan, view: SeasonView, locale
       table = `<section><h2>${e(t("summary.table", {}, L))}</h2><p class="muted">${e(t("summary.noTable", { team: plan.club.name }, L))}</p></section>`;
     }
   }
+
+  if (plan.sport === "cricket") table = `<section><h2>${e(t("summary.table", {}, L))}</h2><p class="muted">${e(t("summary.noTableCricket", {}, L))}</p></section>`;
 
   const sponsorRows = plan.sponsors.map((s) => `<tr><td>${e(s.name)}</td><td>${s.received}</td><td>${s.inPack}</td><td>${s.wouldHave}</td></tr>`).join("");
 

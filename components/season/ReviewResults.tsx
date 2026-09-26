@@ -6,10 +6,11 @@ import { localIsoToday } from "@/lib/dates";
 import { setReviewer } from "@/lib/ledger/actions";
 import type { Competition, Organisation } from "@/lib/ledger/schema";
 import { confirmDrafts, ensureCompetition, markComplete } from "@/lib/season/actions";
-import { normaliseName, tidySides, type MatchDraft, type ReadContext } from "@/lib/season/draft";
+import { normaliseName, tidySides, type CricketDraft, type MatchDraft, type ReadContext } from "@/lib/season/draft";
 import { dateWords } from "@/lib/season/words";
 import { seasonLabel } from "@/lib/sport/calendar";
-import type { ReadOut } from "./AddResults";
+import { inningsTotal } from "@/lib/sport/cricket/model";
+import type { ReadOut, Source } from "./AddResults";
 
 /**
  * The review step, the same for every source: each result as read, what
@@ -24,7 +25,7 @@ interface Row {
 
 const NEW = "__new";
 
-export default function ReviewResults({ team, club, read, kind, onBack, onDone }: { team: Organisation; club: Organisation; read: ReadOut; kind: "paste" | "sentence" | "csv"; onBack: () => void; onDone: (n: number, duplicates: number) => void }) {
+export default function ReviewResults({ team, club, read, kind, onBack, onDone }: { team: Organisation; club: Organisation; read: ReadOut; kind: Source; onBack: () => void; onDone: (n: number, duplicates: number) => void }) {
   const { ledger, update } = useSeason();
   const uid = useId();
   const sport = team.sport!;
@@ -163,27 +164,27 @@ export default function ReviewResults({ team, club, read, kind, onBack, onDone }
       <ol className="review">
         {rows.map((r, i) => {
           const d = r.draft;
-          const f = d.football;
-          const score = f.homeGoals !== null && f.awayGoals !== null ? `${f.homeGoals}–${f.awayGoals}` : "v";
-          const ourGoals = d.ourSide ? f.goals.filter((g) => g.side === d.ourSide) : [];
+          const sum = summarise(d);
           const needsDate = !d.date || d.flags.some((x) => x.field === "date" && x.level === "missing");
           const needsSide = d.ourSide === null && kind !== "csv";
+          const needsOpponent = d.ourSide !== null && d.flags.some((x) => x.field === "opponent" && x.level === "missing");
           return (
             <li key={i} className={`review__row${r.include ? "" : " review__row--out"}`}>
               <div className="review__main">
                 <span className="review__match">
-                  <span className={d.ourSide === "home" ? "review__us" : ""}>{d.home}</span> <b>{score}</b> <span className={d.ourSide === "away" ? "review__us" : ""}>{d.away}</span>
-                  {f.status !== "played" && <span className="quiet-tag">{f.status === "awarded" ? (f.walkover ? "walkover" : "awarded") : f.status}</span>}
+                  <span className={d.ourSide === "home" ? "review__us" : ""}>{d.home}</span> <b>{sum.score}</b> <span className={d.ourSide === "away" ? "review__us" : ""}>{d.away}</span>
+                  {sum.tag && <span className="quiet-tag">{sum.tag}</span>}
                   {already(d) && <span className="quiet-tag">Already in the season</span>}
                 </span>
                 <span className="review__meta">
                   {d.date ? dateWords(d.date) : "No date"}
-                  {ourGoals.length > 0 && ` · ${ourGoals.map((g) => (g.ownGoal ? "own goal" : `${g.scorer ?? "?"}${g.penalty ? " (pen)" : ""}${g.assist ? `, assist ${g.assist}` : ""}`)).join(" · ")}`}
+                  {sum.meta && ` · ${sum.meta}`}
                 </span>
                 {d.flags.length > 0 && (
                   <ul className="review__flags">
                     {d.flags.map((x, k) => (
                       <li key={k} className={`review__flag review__flag--${x.level}`}>
+                        <b>{x.level === "check" ? "Check this: " : "Missing: "}</b>
                         {x.message}
                       </li>
                     ))}
@@ -196,6 +197,19 @@ export default function ReviewResults({ team, club, read, kind, onBack, onDone }
                       <input type="date" value={d.date ?? ""} onChange={(e) => edit(i, (x) => ({ ...x, date: e.target.value || null, flags: x.flags.filter((fl) => !(fl.field === "date" && fl.level === "missing")) }))} />
                     </label>
                   )}
+                  {needsOpponent && (
+                    <label>
+                      <span>Opponent</span>
+                      <input
+                        onBlur={(e) => {
+                          const name = e.target.value.trim();
+                          if (name) edit(i, (x) => ({ ...x, [x.ourSide === "home" ? "away" : "home"]: name, flags: x.flags.filter((fl) => fl.field !== "opponent") }));
+                        }}
+                        placeholder="Their club's name"
+                        maxLength={80}
+                      />
+                    </label>
+                  )}
                   {needsSide && (
                     <span className="review__side" role="group" aria-label="Which side were you?">
                       <span>We were</span>
@@ -206,7 +220,20 @@ export default function ReviewResults({ team, club, read, kind, onBack, onDone }
                       ))}
                     </span>
                   )}
-                  {d.ourSide && f.status === "played" && (
+                  {d.sport === "cricket" && d.ourSide && hatTrickCandidates(d).length > 0 && (
+                    <label>
+                      <span>Hat-trick</span>
+                      <select value={d.cricket.bowling.find((b) => b.hatTrick)?.name ?? ""} onChange={(e) => edit(i, (x) => (x.sport === "cricket" ? { ...x, cricket: { ...x.cricket, bowling: x.cricket.bowling.map((b) => ({ ...b, hatTrick: b.side === x.ourSide && b.name === e.target.value })) } } : x))}>
+                        <option value="">None</option>
+                        {hatTrickCandidates(d).map((b) => (
+                          <option key={b.name} value={b.name}>
+                            {b.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  {d.ourSide && sum.played && (
                     <label>
                       <span>Player of the match</span>
                       <input value={d.playerOfMatch ?? ""} onChange={(e) => edit(i, (x) => ({ ...x, playerOfMatch: e.target.value.trim() ? e.target.value : null }))} placeholder="Optional" maxLength={80} />
@@ -248,6 +275,44 @@ export default function ReviewResults({ team, club, read, kind, onBack, onDone }
       </div>
     </section>
   );
+}
+
+/** What a draft says, in one line, for either sport. */
+function summarise(d: MatchDraft): { score: string; tag: string | null; meta: string; played: boolean } {
+  if (d.sport === "football") {
+    const f = d.football;
+    const ourGoals = d.ourSide ? f.goals.filter((g) => g.side === d.ourSide) : [];
+    return {
+      score: f.homeGoals !== null && f.awayGoals !== null ? `${f.homeGoals}–${f.awayGoals}` : "v",
+      tag: f.status === "played" ? null : f.status === "awarded" ? (f.walkover ? "walkover" : "awarded") : f.status,
+      meta: ourGoals.map((g) => (g.ownGoal ? "own goal" : `${g.scorer ?? "?"}${g.penalty ? " (pen)" : ""}${g.assist ? `, assist ${g.assist}` : ""}`)).join(" · "),
+      played: f.status === "played",
+    };
+  }
+  const c = d.cricket;
+  const of = (side: "home" | "away") => c.innings.filter((i) => i.side === side && i.runs !== null).map((i) => `${inningsTotal(i)}${i.overs ? ` (${i.overs} ov)` : ""}`).join(" & ") || "–";
+  const winner = c.winner === "home" ? d.home : c.winner === "away" ? d.away : "";
+  const tag =
+    c.result === "win"
+      ? `${winner} won${c.margin !== null ? ` by ${c.margin} ${c.marginType === "runs" ? (c.margin === 1 ? "run" : "runs") : c.margin === 1 ? "wicket" : "wickets"}` : ""}${c.dls ? " (DLS)" : ""}`
+      : c.result === "conceded"
+        ? `conceded, awarded to ${winner}`
+        : c.result === "no_result"
+          ? `no result${c.dls ? " (DLS)" : ""}`
+          : c.result === "abandoned"
+            ? "abandoned, no play"
+            : c.result === "tie"
+              ? `tied${c.dls ? " (DLS)" : ""}`
+              : "drawn";
+  const bats = c.batting.filter((b) => b.side === d.ourSide && b.runs !== null).sort((a, b) => b.runs! - a.runs!).slice(0, 3).map((b) => `${b.name} ${b.runs}${b.notOut ? "*" : ""}`);
+  const bowls = c.bowling.filter((b) => b.side === d.ourSide && (b.wickets ?? 0) > 0).sort((a, b) => b.wickets! - a.wickets!).slice(0, 3).map((b) => `${b.name} ${b.wickets}-${b.runs ?? "?"}${b.hatTrick ? " (hat-trick)" : ""}`);
+  const hasPlay = c.result !== "abandoned" && c.result !== "conceded";
+  return { score: hasPlay ? `${of("home")} v ${of("away")}` : "v", tag, meta: [...bats, ...bowls].join(" · "), played: hasPlay && c.innings.some((i) => i.runs !== null) };
+}
+
+/** Our bowlers who took three or more: only they can have a hat-trick. Scorecards don't record one, so someone says. */
+function hatTrickCandidates(d: CricketDraft) {
+  return d.cricket.bowling.filter((b) => b.side === d.ourSide && (b.wickets ?? 0) >= 3);
 }
 
 /** A team name for a button, kept short. */

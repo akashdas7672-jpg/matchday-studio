@@ -21,6 +21,10 @@ export const footballAdapter: SportAdapter = {
     const d = fb(m).football;
     return d.homeGoals !== null && d.awayGoals !== null ? `${d.homeGoals}–${d.awayGoals}` : "";
   },
+  matchLine: (m, locale) => {
+    const d = fb(m).football;
+    return t("potm.line.match", { home: m.home, away: m.away, score: d.homeGoals !== null && d.awayGoals !== null ? `${d.homeGoals}–${d.awayGoals}` : "v" }, locale);
+  },
   resultCaption: (m, ctx) => footballResultCaption(fb(m), ctx),
   potmLine: (m, name, locale) => footballPotmLine(fb(m), name, locale),
   numbersIn: (m) => {

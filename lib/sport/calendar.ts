@@ -15,9 +15,10 @@ interface Window {
 
 export const SEASON_WINDOWS: Record<Sport, Window> = {
   football: { start: [8, 1], end: [5, 31] },
+  cricket: { start: [4, 1], end: [9, 30] },
 };
 
-export const DEFAULT_WEEKLY_DAY: Record<Sport, number> = { football: 1 };
+export const DEFAULT_WEEKLY_DAY: Record<Sport, number> = { football: 1, cricket: 1 };
 export const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -68,4 +69,17 @@ export function seasonSoFar(sport: Sport, today: string): { from: string; to: st
   const label = seasonLabel(sport, today);
   const r = seasonRange(sport, label);
   return { from: r.from, to: today < r.to ? today : r.to, label };
+}
+
+/**
+ * Is a season over? Once its window has closed, yes. In the window's last
+ * month, a season whose last result is two weeks old is treated as over too
+ * (UK league cricket ends in early September); the club can still choose.
+ */
+export function seasonFinished(sport: Sport, label: string, lastMatch: string | null, today: string): boolean {
+  const r = seasonRange(sport, label);
+  if (today > r.to) return true;
+  if (today < r.from || !lastMatch) return false;
+  const lastMonth = r.to.slice(0, 7);
+  return today.slice(0, 7) === lastMonth && addDays(lastMatch, 14) <= today;
 }

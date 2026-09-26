@@ -6,7 +6,7 @@ import { addDays, localIsoToday } from "@/lib/dates";
 import type { Layout } from "@/lib/graphics/common";
 import { packFileName, planPack, type PackMode } from "@/lib/season/pack";
 import { dateWords, rangeWords } from "@/lib/season/words";
-import { WEEKDAY_NAMES, DEFAULT_WEEKLY_DAY, nextRun, seasonLabel, seasonRange } from "@/lib/sport/calendar";
+import { WEEKDAY_NAMES, DEFAULT_WEEKLY_DAY, nextRun, seasonFinished, seasonLabel, seasonRange } from "@/lib/sport/calendar";
 import { currentTeam } from "./ResultsSection";
 import { recordPack, runPack } from "./runPack";
 
@@ -27,9 +27,15 @@ export default function PackView({ onMessage, onResults }: { onMessage: (t: stri
   }, [ledger.matches, current?.team.id, sport, today]);
   const [label, setLabel] = useState(labels[0]);
   const range = seasonRange(sport, label);
-  const finished = today > range.to;
+  // Finished: the season's window is over, or it's the last month and the last result is a fortnight old.
+  const over = (lbl: string) => {
+    const r = seasonRange(sport, lbl);
+    const last = ledger.matches.filter((m) => m.teamId === current?.team.id && m.date >= r.from && m.date <= r.to).reduce<string | null>((a, m) => (a && a > m.date ? a : m.date), null);
+    return seasonFinished(sport, lbl, last, today);
+  };
+  const finished = over(label);
   const [from, setFrom] = useState(range.from);
-  const [to, setTo] = useState(finished ? range.to : today);
+  const [to, setTo] = useState(today > range.to ? range.to : today);
   const [style, setStyle] = useState<Layout>("scoreline");
   const [mode, setMode] = useState<PackMode>(finished ? "rebuild" : "catch_up");
   const [busy, setBusy] = useState<{ done: number; total: number } | null>(null);
@@ -38,10 +44,9 @@ export default function PackView({ onMessage, onResults }: { onMessage: (t: stri
   const chooseSeason = (next: string) => {
     setLabel(next);
     const r = seasonRange(sport, next);
-    const over = today > r.to;
     setFrom(r.from);
-    setTo(over ? r.to : today);
-    setMode(over ? "rebuild" : "catch_up");
+    setTo(today > r.to ? r.to : today);
+    setMode(over(next) ? "rebuild" : "catch_up");
   };
   const week = { from: addDays(today, -7), to: addDays(today, -1) };
 
@@ -61,8 +66,8 @@ export default function PackView({ onMessage, onResults }: { onMessage: (t: stri
   const { team, club } = current;
   const plan = planned?.ok ? planned.plan : null;
   const images = plan?.jobs.filter((j) => j.kind !== "text") ?? [];
-  const results = images.filter((j) => j.kind === "result").length / 2;
-  const catchUps = images.filter((j) => j.kind === "result" && j.catchUp).length / 2;
+  const results = images.filter((j) => j.kind === "result" || j.kind === "cricket").length / 2;
+  const catchUps = images.filter((j) => (j.kind === "result" || j.kind === "cricket") && j.catchUp).length / 2;
 
   const build = async (m: PackMode, f: string, tt: string) => {
     setError(null);
@@ -108,7 +113,7 @@ export default function PackView({ onMessage, onResults }: { onMessage: (t: stri
             {labels.map((s) => (
               <option key={s} value={s}>
                 {s}
-                {today > seasonRange(sport, s).to ? " (finished)" : " (so far)"}
+                {over(s) ? " (finished)" : " (so far)"}
               </option>
             ))}
           </select>

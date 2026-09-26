@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Sport } from "../types";
+import cricket from "./cricket.json";
 import football from "./football.json";
 import global from "./global.json";
 
@@ -21,7 +22,7 @@ const RulesFile = z.object({
 type RulesFile = z.infer<typeof RulesFile>;
 
 const GLOBAL = RulesFile.parse(global);
-const BY_SPORT: Record<Sport, RulesFile> = { football: RulesFile.parse(football) };
+const BY_SPORT: Record<Sport, RulesFile> = { football: RulesFile.parse(football), cricket: RulesFile.parse(cricket) };
 
 export function rulesFor(sport: Sport): Array<{ id: string; text: string }> {
   return [...GLOBAL.rules, ...BY_SPORT[sport].rules];

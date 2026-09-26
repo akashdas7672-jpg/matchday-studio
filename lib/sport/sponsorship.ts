@@ -55,4 +55,9 @@ export const INVENTORY: Record<Sport, InventoryItem[]> = {
     { id: "shirt_sleeve", name: "Shirt sleeve", channel: "shirt_sleeve", counts: [], note: "A logo on the playing-shirt sleeve. Logged once, with a photo post." },
     { id: "player_of_match", name: "Player-of-the-match sponsor", channel: "player_of_match", counts: ["potm"], note: "Named on every player of the match card. The cards count automatically." },
   ],
+  cricket: [
+    { id: "boundary_boards", name: "Boundary boards", channel: "boundary_board", counts: [], note: "A board on the boundary rope for the season. Logged by hand with a photo post." },
+    { id: "sight_screens", name: "Sight screens", channel: "sight_screen", counts: [], note: "A name on the sight screens. Logged once, with a photo post." },
+    { id: "match_ball", name: "Match-ball sponsor", channel: "match_ball", counts: [], note: "Thanked in the caption of every match they sponsor the ball for. Logged by hand with the post's link." },
+  ],
 };

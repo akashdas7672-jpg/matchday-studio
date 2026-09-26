@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useSeason } from "@/components/SeasonProvider";
 import { localIsoToday } from "@/lib/dates";
-import { buildDemoSeason } from "@/lib/demo/season";
+import { buildExampleSeasons } from "@/lib/demo/season";
 import { coversLine, sponsorName, termLine } from "@/lib/sponsors/format";
 import { dealState, dealSummary } from "@/lib/sponsors/summary";
 import type { Screen } from "./SponsorsArea";
@@ -26,7 +26,7 @@ export default function SponsorsHome({ onGo, onMessage }: { onGo: (s: Screen) =>
   const loadExample = async () => {
     setLoading(true);
     try {
-      replace(await buildDemoSeason());
+      replace(await buildExampleSeasons());
       onMessage("Example season loaded. It's fictional.");
     } finally {
       setLoading(false);

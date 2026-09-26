@@ -42,8 +42,9 @@ export function readDate(text: string, seasonLabel: string): ReadDate {
   if ((m = /\b(\d{4})-(\d{2})-(\d{2})\b/.exec(text))) {
     [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
     raw = m[0];
-  } else if ((m = /\b(\d{1,2})[/.](\d{1,2})(?:[/.](\d{2}|\d{4}))?\b/.exec(text) ?? /\b(\d{1,2})-(\d{1,2})-(\d{4})\b/.exec(text))) {
-    // Slashes or dots; a hyphenated date needs its year, so a score like 2-1 is never read as a date.
+  } else if ((m = /\b(\d{1,2})[/.](\d{1,2})[/.](\d{2}|\d{4})\b/.exec(text) ?? /\b(\d{1,2})-(\d{1,2})-(\d{4})\b/.exec(text) ?? (new RegExp(`\\b\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTH}`, "i").test(text) ? null : /\b(\d{1,2})\/(\d{1,2})\b/.exec(text)))) {
+    // With a year: slashes, dots or hyphens. Without one, only a slash ("9/1"), and only if no month is named:
+    // a score like 2-1 or overs like 38.2 are never read as dates.
     [d, mo] = [Number(m[1]), Number(m[2])];
     y = m[3] ? (m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3])) : null;
     raw = m[0];

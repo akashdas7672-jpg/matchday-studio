@@ -703,7 +703,7 @@ p {
   border-color: var(--danger);
 }
 .linkprompt__error {
-  flex-basis: 100%;
+  grid-column: 1 / -1;
   color: var(--danger);
   font-size: 13px;
   font-weight: 600;
@@ -3440,5 +3440,79 @@ details.more[open] > summary::before {
   ::view-transition-old(*),
   ::view-transition-new(*) {
     animation: none !important;
+  }
+}
+
+/* ----- Result preview (Season › Results) ----- */
+.result-preview {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 8px;
+  padding: 8px 0 4px;
+}
+.result-preview__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.result-preview__frame {
+  position: relative;
+  width: min(100%, 360px);
+}
+.result-preview__frame > canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  box-shadow: var(--shadow-1, 0 1px 3px rgba(0, 0, 0, 0.2));
+}
+
+/* ----- Scorecard form (cricket) ----- */
+.scorecard__totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+.scorecard__inn,
+.scorecard__rows {
+  border: 1px solid var(--line, #d6ded9);
+  border-radius: 8px;
+  padding: 10px 12px 12px;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+}
+.scorecard__inn legend,
+.scorecard__rows legend {
+  font-weight: 700;
+  padding: 0 4px;
+}
+.scorecard__inn label {
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.scorecard__inn input {
+  width: 72px;
+}
+.scorecard__rows {
+  display: grid;
+}
+.scorecard__row {
+  display: grid;
+  grid-template-columns: minmax(120px, 2fr) repeat(4, minmax(44px, 1fr)) auto;
+  gap: 6px;
+  align-items: center;
+}
+@media (max-width: 560px) {
+  .scorecard__row {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+  .scorecard__row input:first-child {
+    grid-column: 1 / -1;
   }
 }

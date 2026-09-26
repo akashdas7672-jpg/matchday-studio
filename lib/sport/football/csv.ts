@@ -64,7 +64,7 @@ const STATUS: Record<string, { status: "played" | "postponed" | "abandoned" | "a
   "a w/o": { status: "awarded", walkover: true, to: "away" },
 };
 
-export interface CsvRead extends ReadResult {
+export interface CsvRead extends ReadResult<FootballDraft> {
   /** Every team named, per competition, for league tables. */
   competitions: Array<{ name: string; teams: string[] }>;
   /** The file isn't in the template's shape at all. */

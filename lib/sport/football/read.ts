@@ -299,7 +299,7 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /* ---------------- Paste your season so far ---------------- */
 
 /** One result per line. Lines that aren't results (headings, blank lines, chat) are listed, never guessed. */
-export function readFootballPaste(text: string, ctx: ReadContext): ReadResult {
+export function readFootballPaste(text: string, ctx: ReadContext): ReadResult<FootballDraft> {
   const drafts: FootballDraft[] = [];
   const unread: Unread[] = [];
   text

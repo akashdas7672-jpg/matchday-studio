@@ -54,11 +54,18 @@ export function ensureCompetition(l: Ledger, input: { sport: Sport; name: string
   return { ok: true, ledger: { ...l, competitions: [...l.competitions, parsed.data] }, value: parsed.data };
 }
 
-/** The FA Standard Code of Rules, Rule 22(A): 3 for a win, 1 for a draw. */
-export function defaultPoints(sport: Sport): Extract<Competition, { sport: "football" }>["points"] {
+/**
+ * Default points. Football: the FA Standard Code of Rules, Rule 22(A), 3 for
+ * a win and 1 for a draw. Cricket: the Kent Cricket League 2026 playing
+ * conditions (win 18, tie 10 each, abandoned 9 each, incomplete 6 each,
+ * forfeiting side 0); every league differs, so it's set per competition.
+ */
+export function defaultPoints(sport: Sport): Competition["points"] {
   switch (sport) {
     case "football":
       return { win: 3, draw: 1, loss: 0 };
+    case "cricket":
+      return { win: 18, tie: 10, draw: 0, noResult: 6, abandoned: 9, loss: 0, concededWin: 18, concededLoss: 0 };
   }
 }
 
@@ -124,8 +131,7 @@ export function confirmDrafts(l: Ledger, drafts: MatchDraft[], opts: ConfirmOpti
       flags: d.flags,
       reviewed: { by, at },
       createdAt: at,
-      sport: d.sport,
-      football: d.football,
+      ...(d.sport === "football" ? { sport: "football", football: d.football } : { sport: "cricket", cricket: d.cricket }),
     });
     if (!parsed.success) return { ok: false, error: `${d.date ?? "A result"} ${d.home} v ${d.away}: ${parsed.error.issues[0]?.message ?? "doesn't add up"}.` };
     added.push(parsed.data);
@@ -135,7 +141,7 @@ export function confirmDrafts(l: Ledger, drafts: MatchDraft[], opts: ConfirmOpti
 }
 
 /** Edit a confirmed result; it is confirmed again by whoever edits it. */
-export function updateMatch(l: Ledger, matchId: string, patch: Partial<Pick<Match, "date" | "venue" | "playerOfMatch" | "competitionId">> & { football?: Extract<Match, { sport: "football" }>["football"] }, reviewer: string, clock: Clock = systemClock): Result<Match> {
+export function updateMatch(l: Ledger, matchId: string, patch: Partial<Pick<Match, "date" | "venue" | "playerOfMatch" | "competitionId">> & { football?: Extract<Match, { sport: "football" }>["football"]; cricket?: Extract<Match, { sport: "cricket" }>["cricket"] }, reviewer: string, clock: Clock = systemClock): Result<Match> {
   const m = l.matches.find((x) => x.id === matchId);
   if (!m) return { ok: false, error: "That result isn't in the season." };
   if (!reviewer.trim()) return { ok: false, error: "Add your name to confirm the change." };

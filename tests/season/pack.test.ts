@@ -138,11 +138,11 @@ describe("every number on a pack graphic traces to confirmed results", () => {
         (j.format === "feed" ? drawResultGraphic : drawStoryGraphic)(ctx, j.spec);
         const m = ours.find((x) => x.id === j.matchId)!;
         allowed = new Set([...adapter.numbersIn(m), ...dateParts(m.date)]);
-      } else {
+      } else if (j.kind === "card") {
         drawCard(ctx, j.card);
         const m = j.matchId ? ours.find((x) => x.id === j.matchId)! : null;
         allowed = m ? new Set([...adapter.numbersIn(m), ...dateParts(m.date)]) : seasonNumbers;
-      }
+      } else throw new Error(`A football pack has no ${j.kind} job`);
       for (const n of numbersDrawn(placed)) expect(allowed.has(n), `${j.path} shows ${n}`).toBe(true);
     }
   });

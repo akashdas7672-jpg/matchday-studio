@@ -9,21 +9,37 @@ import type { ReadContext, ReadResult } from "@/lib/season/draft";
 import { seasonLabel } from "@/lib/sport/calendar";
 import { csvTemplate, readFootballCsv } from "@/lib/sport/football/csv";
 import { adapterFor } from "@/lib/sport/registry";
+import { PlayCricketSource, ScorecardForm } from "./CricketSources";
 
 /**
- * Results in, from what the club already has. Nothing is fetched or
- * scraped: England has no official grassroots results feed, and FA
- * Full-Time's terms forbid scraping. Everything read goes to the review
- * step next.
+ * Results in, from what the club already has. Football: nothing is fetched
+ * or scraped (England has no official grassroots results feed, and FA
+ * Full-Time's terms forbid scraping). Cricket: the club's own Play-Cricket
+ * data through the documented API, with the club's token, server-side.
+ * Everything read goes to the review step next.
  */
 
-type Source = "paste" | "sentence" | "csv";
+export type Source = "paste" | "sentence" | "csv" | "play-cricket" | "form";
+
+const SOURCES: Record<"football" | "cricket", Array<readonly [Source, string, string]>> = {
+  football: [
+    ["paste", "Paste your season so far", "One result per line: copied from your own results page, a spreadsheet or WhatsApp."],
+    ["sentence", "One result", "A sentence, like “We beat Harbourside 2-1, Okafor and Elsworth scored”."],
+    ["csv", "A league secretary's CSV", "Every club's results in the template. Lets the app work out a league table."],
+  ],
+  cricket: [
+    ["play-cricket", "From Play-Cricket", "Your club's results and scorecards, with the club's own Play-Cricket token."],
+    ["paste", "Paste your season so far", "One result per line, like “Riverside CC 212/7 (45 ov) v Harbourside CC 189 (43.1 ov)”."],
+    ["sentence", "One result", "A sentence, like “Won by 5 wickets chasing 187. Sam 64 not out, Priya 3-22”."],
+    ["form", "Type in a scorecard", "Totals, our batting and bowling, for one match."],
+  ],
+};
 export type ReadOut = ReadResult & { competitions?: Array<{ name: string; teams: string[] }> };
 
 export default function AddResults({ team, club, onBack, onRead }: { team: Organisation; club: Organisation; onBack: () => void; onRead: (r: ReadOut, kind: Source) => void }) {
   const { ledger } = useSeason();
   const uid = useId();
-  const [source, setSource] = useState<Source>("paste");
+  const [source, setSource] = useState<Source>(team.sport === "cricket" ? "play-cricket" : "paste");
   const [text, setText] = useState("");
   const [sentence, setSentence] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -84,13 +100,7 @@ export default function AddResults({ team, club, onBack, onRead }: { team: Organ
 
       <fieldset className="season-sources">
         <legend className="sr-only">Where the results come from</legend>
-        {(
-          [
-            ["paste", "Paste your season so far", "One result per line: copied from your own results page, a spreadsheet or WhatsApp."],
-            ["sentence", "One result", "A sentence, like “We beat Harbourside 2-1, Okafor and Elsworth scored”."],
-            ["csv", "A league secretary's CSV", "Every club's results in the template. Lets the app work out a league table."],
-          ] as const
-        ).map(([key, title, help]) => (
+        {SOURCES[sport].map(([key, title, help]) => (
           <label key={key} className={`season-source${source === key ? " season-source--on" : ""}`}>
             <input type="radio" name={`${uid}-source`} checked={source === key} onChange={() => setSource(key)} />
             <span>
@@ -111,10 +121,10 @@ export default function AddResults({ team, club, onBack, onRead }: { team: Organ
       {source === "paste" && (
         <div className="field">
           <label htmlFor={`${uid}-paste`}>Your results</label>
-          <textarea id={`${uid}-paste`} className="sp-contract-input" rows={10} value={text} onChange={(e) => setText(e.target.value)} placeholder={"Sat 8 Aug: Riverside Athletic 2-0 Westmoor Wanderers (Okafor, Elsworth pen)\n15/08/2026 St Anne's 1-0 Riverside Athletic\n12 Sep Oakfield Town v Riverside Athletic - postponed"} spellCheck={false} />
+          <textarea id={`${uid}-paste`} className="sp-contract-input" rows={10} value={text} onChange={(e) => setText(e.target.value)} placeholder={sport === "cricket" ? "25/04/2026 Riverside CC 212/7 (45 ov) v Harbourside CC 189 (43.1 ov), won by 23 runs\n2 May: Won by 4 wickets at Eastfield CC. They were all out for 156, we made 157/6\n23 May: washed out v Millford CC" : "Sat 8 Aug: Riverside Athletic 2-0 Westmoor Wanderers (Okafor, Elsworth pen)\n15/08/2026 St Anne's 1-0 Riverside Athletic\n12 Sep Oakfield Town v Riverside Athletic - postponed"} spellCheck={false} />
           <span className="hint">
-            Scores home side first. Scorers in brackets or after “Goals:”; “pen” for a penalty, “og” for an own goal.{" "}
-            {ledger.settings.demo && (
+            {sport === "cricket" ? "Totals as runs/wickets, like 187/6 (a total written 6/187 is flagged to check). Performers like “Sam 64*” or “Priya 3-22”." : "Scores home side first. Scorers in brackets or after “Goals:”; “pen” for a penalty, “og” for an own goal."}{" "}
+            {ledger.settings.demo && sport === "football" && (
               <button type="button" className="linkbtn" onClick={() => setText(DEMO_FOOTBALL_PASTE)}>
                 Use the example results
               </button>
@@ -125,7 +135,7 @@ export default function AddResults({ team, club, onBack, onRead }: { team: Organ
       {source === "sentence" && (
         <div className="field">
           <label htmlFor={`${uid}-sentence`}>What happened?</label>
-          <input id={`${uid}-sentence`} value={sentence} onChange={(e) => setSentence(e.target.value)} placeholder="Sat 19 Sep: we drew 3-3 at home to Kingsbridge, Okafor 2 (1 pen) and Lee scored" />
+          <input id={`${uid}-sentence`} value={sentence} onChange={(e) => setSentence(e.target.value)} placeholder={sport === "cricket" ? "16 May at Castleview CC: won by 5 wickets chasing 187. Sam 64 not out, Priya 3-22" : "Sat 19 Sep: we drew 3-3 at home to Kingsbridge, Okafor 2 (1 pen) and Lee scored"} />
         </div>
       )}
       {source === "csv" && (
@@ -143,7 +153,10 @@ export default function AddResults({ team, club, onBack, onRead }: { team: Organ
         </div>
       )}
 
-      {source !== "csv" && (
+      {source === "play-cricket" && <PlayCricketSource ctx={ctx} demo={ledger.settings.demo} onRead={(r) => onRead(r, "play-cricket")} />}
+      {source === "form" && <ScorecardForm ctx={ctx} onRead={(r) => onRead(r, "form")} />}
+
+      {(source === "paste" || source === "sentence") && (
         <div className="sp-form__actions">
           <button type="button" className="btn btn--primary btn--touch" onClick={read}>
             Read the results

@@ -1,0 +1,19 @@
+{
+  "scope": "cricket",
+  "rules": [
+    {
+      "id": "cricket-play-cricket",
+      "text": "Results come from the club: typed, pasted, or from Play-Cricket through the club's own API token (the ECB issues tokens to clubs, not to this app). Only documented Play-Cricket endpoints are used, politely: one season summary, then a match's scorecard only when it changed; everything is cached."
+    },
+    {
+      "id": "cricket-governing",
+      "text": "No ECB, county board or league crests on graphics without written permission. League names may appear as plain text."
+    },
+    {
+      "id": "cricket-no-guess",
+      "text": "Anything Play-Cricket leaves blank stays blank and is flagged. A DLS margin, which Play-Cricket doesn't give, is never worked out."
+    }
+  ],
+  "blocked": [],
+  "noResultsAgeGroups": []
+}

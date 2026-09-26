@@ -1,4 +1,5 @@
 import type { Flag, MatchSource } from "../ledger/schema";
+import type { CricketData } from "../sport/cricket/model";
 import type { FootballData } from "../sport/football/model";
 import type { Side } from "../sport/types";
 
@@ -24,7 +25,8 @@ export interface DraftBase {
 }
 
 export type FootballDraft = DraftBase & { sport: "football"; football: FootballData };
-export type MatchDraft = FootballDraft;
+export type CricketDraft = DraftBase & { sport: "cricket"; cricket: CricketData };
+export type MatchDraft = FootballDraft | CricketDraft;
 
 export interface ReadContext {
   /** Our club and team, and other names the results use for them. */
@@ -42,8 +44,8 @@ export interface Unread {
   reason: string;
 }
 
-export interface ReadResult {
-  drafts: MatchDraft[];
+export interface ReadResult<D extends MatchDraft = MatchDraft> {
+  drafts: D[];
   unread: Unread[];
 }
 

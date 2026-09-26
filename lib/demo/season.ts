@@ -6,6 +6,7 @@ import { emptyLedger, type Ledger } from "../ledger/schema";
 import { sponsorsFor } from "../ledger/status";
 import { selectTeam } from "../season/actions";
 import { DEMO_CONTRACT, DEMO_CONTRACT_NAME, DEMO_LEAGUE_TERMS, DEMO_LEAGUE_TERMS_NAME } from "./contract";
+import { addDemoCricket } from "./cricket";
 import { addDemoFootball } from "./football";
 import { MILLBROOK_MARK_PNG } from "./millbrookMark";
 
@@ -73,7 +74,7 @@ function must<T>(r: Result<T>): { ledger: Ledger; value: T } {
 }
 
 /** A clock the builder moves to each moment of the season, with seeded ids so the example is the same every time. */
-function seasonClock(): Clock & { at: (iso: string) => void } {
+function seasonClock(seed = 2026): Clock & { at: (iso: string) => void } {
   let t = 0;
   return {
     at: (iso) => {
@@ -83,7 +84,7 @@ function seasonClock(): Clock & { at: (iso: string) => void } {
       t += 1000;
       return new Date(t).toISOString();
     },
-    random: seededRandom(2026),
+    random: seededRandom(seed),
   };
 }
 
@@ -160,4 +161,16 @@ export async function buildDemoSeason(): Promise<Ledger> {
   l = addDemoFootball(l, { clubId: club.value.clubId, teamId: team.value.id, leagueId: club.value.leagueId }, DEMO_REVIEWER, clock);
   l = selectTeam(l, team.value.id);
   return l;
+}
+
+/**
+ * The example the app loads: the season above plus a second, separate club,
+ * Riverside CC, with its finished 2026 cricket season from (fictional)
+ * Play-Cricket data and its own sponsors.
+ */
+export async function buildExampleSeasons(): Promise<Ledger> {
+  const l = await buildDemoSeason();
+  const clock = seasonClock(2027);
+  clock.at("2026-09-12T10:00:00.000Z");
+  return addDemoCricket(l, DEMO_REVIEWER, clock);
 }

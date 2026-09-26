@@ -13,12 +13,13 @@ import { adapterFor } from "@/lib/sport/registry";
 import { footballSeason } from "@/lib/sport/football/stats";
 import { SPORT_NAMES, OUTCOME_LETTER } from "@/lib/sport/types";
 import { seasonLabel, seasonRange } from "@/lib/sport/calendar";
-import AddResults from "./AddResults";
+import AddResults, { type Source } from "./AddResults";
+import ResultPreview from "./ResultPreview";
 import ReviewResults from "./ReviewResults";
 import TeamSettings from "./TeamSettings";
 import TeamSetup from "./TeamSetup";
 
-type Screen = { name: "home" } | { name: "setup" } | { name: "add" } | { name: "review"; read: ReadResult & { competitions?: Array<{ name: string; teams: string[] }> }; kind: "paste" | "sentence" | "csv" };
+type Screen = { name: "home" } | { name: "setup" } | { name: "add" } | { name: "review"; read: ReadResult & { competitions?: Array<{ name: string; teams: string[] }> }; kind: Source };
 
 export function currentTeam(l: Ledger): { team: Organisation; club: Organisation } | null {
   const teams = l.organisations.filter((o) => o.kind === "team" && o.sport);
@@ -65,6 +66,7 @@ function ResultsHome({ team, club, onAdd, onSetup, onPack, onMessage }: { team: 
   const inSeason = matches.filter((m) => m.date >= range.from && m.date <= range.to);
   const view = useMemo(() => adapter.season(inSeason.filter((m) => m.reviewed), { players: ledger.players.filter((p) => p.teamId === team.id), individuals: vis.individuals, locale: "en-GB" }), [adapter, inSeason, ledger.players, team.id, vis.individuals]);
   const [removing, setRemoving] = useState<string | null>(null);
+  const [previewing, setPreviewing] = useState<string | null>(null);
   const scorers = sport === "football" ? footballSeason(inSeason.filter((m): m is Extract<Match, { sport: "football" }> => m.sport === "football" && m.reviewed !== null), ledger.players.filter((p) => p.teamId === team.id)).scorers : [];
   const isNew = (name: string) => ledger.players.some((p) => p.teamId === team.id && p.name === name && p.goalsBefore === 0);
 
@@ -179,10 +181,18 @@ function ResultsHome({ team, club, onAdd, onSetup, onPack, onMessage }: { team: 
                         </button>
                       </span>
                     ) : (
-                      <button type="button" className="linkbtn work__turn" onClick={() => setRemoving(m.id)}>
-                        Remove
-                      </button>
+                      <span className="work__turn">
+                        {adapter.hasResultGraphic(m) && vis.results && (
+                          <button type="button" className="linkbtn" aria-expanded={previewing === m.id} onClick={() => setPreviewing(previewing === m.id ? null : m.id)}>
+                            Graphic
+                          </button>
+                        )}{" "}
+                        <button type="button" className="linkbtn" onClick={() => setRemoving(m.id)}>
+                          Remove
+                        </button>
+                      </span>
                     )}
+                    {previewing === m.id && <ResultPreview matchId={m.id} label={`${m.home} ${adapter.scoreText(m)} ${m.away}`} onClose={() => setPreviewing(null)} />}
                   </li>
                 );
               })}
