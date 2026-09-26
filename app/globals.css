@@ -1813,9 +1813,13 @@ details.more[open] > summary::before {
     pointer-events: none;
     transition: opacity var(--dur-base) var(--ease-out);
   }
-  .scrim[data-open="true"] {
+  .scrim[data-snap="full"] {
     opacity: 1;
     pointer-events: auto;
+  }
+  /* At half the graphic above stays visible and usable. */
+  .scrim[data-snap="half"] {
+    opacity: 0.35;
   }
   .inspector {
     display: flex;
@@ -1829,16 +1833,30 @@ details.more[open] > summary::before {
     border-top: 1px solid var(--line-strong);
     border-radius: var(--r-sheet) var(--r-sheet) 0 0;
     box-shadow: 0 -20px 60px rgba(0, 0, 0, 0.5);
-    transform: translateY(105%);
+    /* Moment 7: three snap points; the same positions as lib/sheet.ts snapPoints(). */
+    transform: translateY(calc(100% + 24px));
     visibility: hidden;
-    transition: transform var(--dur-base) var(--ease-out), visibility 0s linear var(--dur-base);
+    transition: transform var(--dur-base) var(--ease-spring), visibility 0s linear var(--dur-base);
   }
-  .inspector[data-open="true"] {
-    transform: translateY(0);
+  .inspector[data-snap="half"] {
+    transform: translateY(calc(100% - 50dvh));
+  }
+  .inspector[data-snap="full"] {
+    transform: none;
+  }
+  .inspector[data-snap="half"],
+  .inspector[data-snap="full"],
+  .inspector[data-dragging] {
     visibility: visible;
-    transition: transform var(--dur-base) var(--ease-out), visibility 0s;
+    transition: transform var(--dur-base) var(--ease-spring), visibility 0s;
+  }
+  /* While a finger (or the fling after it) is in charge, CSS stays out of the way. */
+  .inspector[data-dragging] {
+    transition: none;
   }
   .inspector__head {
+    touch-action: none; /* the head is the drag handle */
+    cursor: grab;
     padding: 14px 12px 8px 16px;
     border-radius: var(--r-sheet) var(--r-sheet) 0 0;
   }

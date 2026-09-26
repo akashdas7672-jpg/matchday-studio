@@ -31,9 +31,8 @@ export interface SpringOptions {
  * curve is sampled across the spring's own settle time, so it can be played
  * over any duration. The defaults give a slight (~7%) overshoot.
  */
-export function springEasing({ stiffness = 200, damping = 17, velocity = 0, points = 24 }: SpringOptions = {}): string {
+function simulateSpring({ stiffness = 200, damping = 17, velocity = 0 }: SpringOptions): { track: number[]; seconds: number } {
   const dt = 1 / 600;
-  const samples: number[] = [];
   let x = 0;
   let v = velocity;
   let t = 0;
@@ -47,6 +46,17 @@ export function springEasing({ stiffness = 200, damping = 17, velocity = 0, poin
     track.push(x);
     if (t > 0.1 && Math.abs(x - 1) < 0.001 && Math.abs(v) < 0.01) break;
   }
+  return { track, seconds: t };
+}
+
+/** How long the spring takes to come to rest, in its own time (seconds). */
+export function springSettleSeconds(options: SpringOptions = {}): number {
+  return simulateSpring(options).seconds;
+}
+
+export function springEasing({ points = 24, ...options }: SpringOptions = {}): string {
+  const { track } = simulateSpring(options);
+  const samples: number[] = [];
   for (let i = 0; i <= points; i++) samples.push(track[Math.round((i / points) * (track.length - 1))]);
   samples[samples.length - 1] = 1;
   return `linear(${samples.map((n) => Number(n.toFixed(3))).join(", ")})`;

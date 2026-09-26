@@ -5,6 +5,8 @@ import { FocusScope } from "@radix-ui/react-focus-scope";
 import type { FormState } from "@/lib/form";
 import type { PhotoState } from "@/lib/session";
 import StartOver from "./StartOver";
+import { DUR, springOrFallback } from "@/lib/motion";
+import { chooseSnap, flingEasing, releaseVelocity, rubberBand, scrimOpacity, snapPoints, type Snap } from "@/lib/sheet";
 
 type Group = "facts" | "story" | "fixture" | "brand";
 
@@ -41,8 +43,9 @@ interface Props {
   onPhoto: (photo: PhotoState | null) => void;
   focusRequest: FocusRequest | null;
   onFocusHandled: () => void;
-  mobileOpen: boolean;
-  onClose: () => void;
+  /** Phones: where the bottom sheet sits. */
+  snap: Snap;
+  onSnap: (snap: Snap) => void;
   onStartBlank: () => void;
 }
 
@@ -68,10 +71,64 @@ export default function Inspector({
   onPhoto,
   focusRequest,
   onFocusHandled,
-  mobileOpen,
-  onClose,
+  snap,
+  onSnap,
   onStartBlank,
 }: Props) {
+  const mobileOpen = snap !== "closed";
+  const onClose = () => onSnap("closed");
+  const sheet = useRef<HTMLElement | null>(null);
+  const scrim = useRef<HTMLDivElement | null>(null);
+
+  /**
+   * Phones: drag the sheet by its head (DESIGN.md, Motion, moment 7). It follows
+   * the finger, resists past the top, and on release projects the fling to
+   * pick closed, half or full, then springs there from the finger's velocity.
+   * Grabbing it mid-flight picks it up where it is.
+   */
+  const onHeadPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = sheet.current;
+    if (!el || e.button !== 0 || !window.matchMedia("(max-width: 899px)").matches) return;
+    if ((e.target as HTMLElement).closest("button")) return; // Done stays a button
+    const points = snapPoints(el.offsetHeight, window.innerHeight);
+    const current = new DOMMatrixReadOnly(getComputedStyle(el).transform).m42;
+    el.getAnimations().forEach((a) => a.cancel());
+    const head = e.currentTarget;
+    head.setPointerCapture(e.pointerId);
+    el.dataset.dragging = "";
+    const startY = e.clientY;
+    let y = current;
+    const samples = [{ t: e.timeStamp, y }];
+    const place = (to: number) => {
+      el.style.transform = `translateY(${to}px)`;
+      if (scrim.current) scrim.current.style.opacity = String(scrimOpacity(to, points));
+    };
+    place(y);
+    const move = (ev: PointerEvent) => {
+      y = rubberBand(current + (ev.clientY - startY));
+      place(y);
+      samples.push({ t: ev.timeStamp, y });
+      if (samples.length > 8) samples.shift();
+    };
+    const up = () => {
+      head.removeEventListener("pointermove", move);
+      head.removeEventListener("pointerup", up);
+      head.removeEventListener("pointercancel", up);
+      const velocity = releaseVelocity(samples);
+      const target = chooseSnap(y, velocity, points);
+      const anim = el.animate([{ transform: `translateY(${y}px)` }, { transform: `translateY(${points[target]}px)` }], {
+        duration: DUR.base,
+        easing: springOrFallback(flingEasing(y, points[target], velocity)),
+      });
+      el.style.transform = "";
+      if (scrim.current) scrim.current.style.opacity = "";
+      onSnap(target); // CSS now holds the same position; the animation carries the finger's momentum into it
+      anim.finished.finally(() => delete el.dataset.dragging).catch(() => undefined);
+    };
+    head.addEventListener("pointermove", move);
+    head.addEventListener("pointerup", up);
+    head.addEventListener("pointercancel", up);
+  };
   // One group open at a time; the others collapse to a one-line summary.
   const [openGroup, setOpenGroup] = useState<Group | null>("facts");
   const open: Record<Group, boolean> = { facts: openGroup === "facts", story: openGroup === "story", fixture: openGroup === "fixture", brand: openGroup === "brand" };
@@ -178,19 +235,24 @@ export default function Inspector({
       </button>
     );
   };
+  const full = snap === "full";
   return (
-    <FocusScope asChild trapped={mobileOpen} loop={mobileOpen} onMountAutoFocus={(e) => e.preventDefault()}>
+    <>
+    {/* Phones: the backdrop behind the sheet. It tracks the sheet while dragged; tapping it closes the sheet. */}
+    <div ref={scrim} className="scrim" data-snap={snap} aria-hidden="true" onClick={onClose} />
+    <FocusScope asChild trapped={full} loop={full} onMountAutoFocus={(e) => e.preventDefault()}>
       <aside
+        ref={sheet}
         className="inspector"
-        data-open={mobileOpen}
+        data-snap={snap}
         aria-label="Match details"
-        role={mobileOpen ? "dialog" : undefined}
-        aria-modal={mobileOpen || undefined}
+        role={full ? "dialog" : undefined}
+        aria-modal={full || undefined}
         onKeyDown={(e) => {
           if (mobileOpen && e.key === "Escape") onClose();
         }}
       >
-        <div className="inspector__head">
+        <div className="inspector__head" onPointerDown={onHeadPointerDown}>
           <span className="sheet-handle" aria-hidden="true" />
           <span className="display">Match details</span>
           <button type="button" className="btn btn--ghost btn--touch inspector__close" onClick={onClose} aria-label="Done, back to preview">
@@ -380,5 +442,6 @@ export default function Inspector({
         </div>
       </aside>
     </FocusScope>
+    </>
   );
 }

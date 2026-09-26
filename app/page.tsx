@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ExportTray, { type ExportKey, type ExportReadiness } from "@/components/ExportTray";
 import Pitch from "@/components/Pitch";
+import type { Snap } from "@/lib/sheet";
 import Inspector, { FIELD_ORDER, fieldValue, type Flag, type FocusRequest } from "@/components/Inspector";
 import PackEditor, { currentCopyProblems } from "@/components/PackEditor";
 import ReviewPanel, { type LiveStatus, type Mode } from "@/components/ReviewPanel";
@@ -43,7 +44,8 @@ export default function Page() {
   const [view, setView] = useState<View>("result");
   const [zoom, setZoom] = useState<Zoom>("fit");
   const [exportOpen, setExportOpen] = useState(false);
-  const [inspectorOpen, setInspectorOpen] = useState(false);
+  // Phones: where the details sheet sits (closed, half with the graphic above it, or full).
+  const [sheet, setSheet] = useState<Snap>("closed");
   const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
   const [rendered, setRendered] = useState<Record<Which, boolean>>({ result: false, story: false });
   const [fonts, setFonts] = useState({ settled: false, loaded: false });
@@ -187,7 +189,7 @@ export default function Page() {
   };
 
   const focusField = (field: string) => {
-    if (window.matchMedia("(max-width: 899px)").matches) setInspectorOpen(true);
+    if (window.matchMedia("(max-width: 899px)").matches) setSheet("full");
     setFocusRequest({ field, nonce: Date.now() });
   };
 
@@ -440,16 +442,14 @@ export default function Page() {
           onPhoto={setPhoto}
           focusRequest={focusRequest}
           onFocusHandled={() => setFocusRequest(null)}
-          mobileOpen={inspectorOpen}
-          onClose={() => setInspectorOpen(false)}
+          snap={sheet}
+          onSnap={setSheet}
           onStartBlank={startBlank}
         />
-        {/* Phones: the form is a bottom sheet over the graphic; tapping outside it closes it. */}
-        <div className="scrim" data-open={inspectorOpen} aria-hidden="true" onClick={() => setInspectorOpen(false)} />
         {/* Phones: a sticky bar with the one primary action. The Check the facts sheet has its own. */}
         {!empty && !(view === "copy" && showReview) && (
           <nav className="bottombar" aria-label="Actions">
-            <button type="button" className="btn btn--ghost btn--touch" aria-expanded={inspectorOpen} onClick={() => setInspectorOpen(true)}>
+            <button type="button" className="btn btn--ghost btn--touch" aria-expanded={sheet !== "closed"} onClick={() => setSheet("full")}>
               Edit details
             </button>
             {primary && (
