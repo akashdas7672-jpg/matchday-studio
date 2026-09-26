@@ -589,7 +589,6 @@ p {
   background: var(--night-2);
   border-radius: 3px;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 24px 60px rgba(0, 0, 0, 0.55), 0 4px 14px rgba(0, 0, 0, 0.35);
-  transition: width var(--dur-base) var(--ease-out), height var(--dur-base) var(--ease-out);
 }
 .art {
   position: absolute;
@@ -658,6 +657,37 @@ p {
 ::view-transition-new(root) {
   animation-duration: var(--dur-base);
   animation-timing-function: var(--ease-out);
+}
+/* Style and view switches: the same frame, a new picture. The rest of the page changes instantly. */
+html[data-vt="style"]::view-transition-old(root),
+html[data-vt="style"]::view-transition-new(root),
+html[data-vt="view"]::view-transition-old(root),
+html[data-vt="view"]::view-transition-new(root) {
+  animation: none;
+}
+html[data-vt="style"]::view-transition-group(hero-art),
+html[data-vt="view"]::view-transition-group(hero-art) {
+  animation-duration: var(--dur-base);
+}
+html[data-vt="style"]::view-transition-old(hero-art),
+html[data-vt="view"]::view-transition-old(hero-art) {
+  animation: morph-out var(--dur-base) var(--ease-inout) both;
+}
+html[data-vt="style"]::view-transition-new(hero-art),
+html[data-vt="view"]::view-transition-new(hero-art) {
+  animation: morph-in var(--dur-base) var(--ease-inout) both;
+}
+@keyframes morph-out {
+  to {
+    opacity: 0;
+    transform: scale(1.03);
+  }
+}
+@keyframes morph-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
 }
 .morph-snapshot {
   position: absolute;

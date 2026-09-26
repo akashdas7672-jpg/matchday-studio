@@ -356,12 +356,15 @@ export default function Page() {
       <main className={`main ${empty ? "main--empty" : ""}`}>
         <Stage
           view={view}
-          onView={(v) => {
-            setView(v);
-            if (v === "copy" && !pack) recheck();
-          }}
+          onView={(v) =>
+            // Feed <-> Story reframes the same match (moment 4's cross-morph, sized to the new frame).
+            morph("view", () => {
+              setView(v);
+              if (v === "copy" && !pack) recheck();
+            })
+          }
           zoom={zoom}
-          onZoom={setZoom}
+          onZoom={(z) => morph("view", () => setZoom(z))}
           spec={empty ? null : spec}
           empty={empty}
           resultRef={resultRef}
@@ -378,7 +381,7 @@ export default function Page() {
           isDraft={!liveBrief}
           notice={Object.keys(flags).length ? describeNote : null}
           layout={layout}
-          onLayout={setLayout}
+          onLayout={(l) => morph("style", () => setLayout(l))}
           buildNonce={buildNonce}
         >
           {showReview ? (

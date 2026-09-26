@@ -53,6 +53,7 @@ export default function GraphicCanvas({ canvasRef, width, height, label, drawKey
   const deferred = useRef(0);
   const overlayRef = useRef<HTMLDivElement | null>(null);
   const animating = useRef(false);
+  const build = useRef<{ handle: BuildHandle; key: string } | null>(null);
   const played = useRef(0);
 
   useEffect(() => {
@@ -87,6 +88,7 @@ export default function GraphicCanvas({ canvasRef, width, height, label, drawKey
     if (!host || reducedMotion()) return;
     animating.current = true;
     const images = renderLayers((ctx, pieces) => void latest.current.draw(ctx, { pieces }), width, height);
+    const key = frameKey();
     let handle: BuildHandle | null = playBuild({
       host,
       ...images,
@@ -96,11 +98,14 @@ export default function GraphicCanvas({ canvasRef, width, height, label, drawKey
       onDone: () => {
         animating.current = false;
         handle = null;
+        build.current = null;
         // Normally the export draw already happened underneath, in idle time.
         if (drawnKey.current !== frameKey()) drawFull();
       },
     });
+    build.current = { handle, key };
     return () => {
+      build.current = null;
       if (!handle) return;
       // Interrupted (unmount, or React re-running effects): let a re-run play it again.
       handle.cancel();
@@ -113,7 +118,9 @@ export default function GraphicCanvas({ canvasRef, width, height, label, drawKey
 
   useEffect(() => {
     // During a build the real canvas is covered by the stand-in: draw it when the main thread is idle.
-    if (animating.current) return whenIdle(drawFull, buildDelay + BUILD.total - DUR.base);
+    // If the details (or style) change mid-build, the pieces are out of date: skip to the final frame.
+    if (animating.current && build.current && build.current.key !== frameKey()) build.current.handle.skip();
+    else if (animating.current) return whenIdle(drawFull, buildDelay + BUILD.total - DUR.base);
     if (deferNonce && deferred.current !== deferNonce) {
       return whenIdle(() => {
         deferred.current = deferNonce;

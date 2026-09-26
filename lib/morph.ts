@@ -45,6 +45,11 @@ export function morph(kind: MorphKind, update: () => void): boolean {
 }
 
 function fallback(kind: MorphKind, update: () => void): boolean {
+  if (kind === "view") {
+    // The frame changes shape; without View Transitions it simply switches.
+    flushSync(update);
+    return false;
+  }
   const before = document.querySelector<HTMLElement>(HERO)?.getBoundingClientRect();
   const snapshot = kind === "stage" ? null : snapshotHero();
   flushSync(update);
