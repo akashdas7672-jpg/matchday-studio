@@ -159,3 +159,63 @@ export function addSponsor(l: Ledger, sponsor: Omit<Ledger["sponsors"][number], 
   const created = { ...sponsor, name, id: idAt("sponsor", clock) };
   return { ok: true, ledger: { ...l, sponsors: [...l.sponsors, created] }, value: created };
 }
+
+/**
+ * Makes sure the season knows the club and its league (a league sponsor
+ * covers every club in it). Reuses them by name, so running it twice adds
+ * nothing.
+ */
+export function setUpClub(l: Ledger, clubName: string, leagueName: string, clock: Clock = systemClock): Result<{ clubId: string; leagueId: string }> {
+  const club = clubName.trim();
+  const league = leagueName.trim();
+  if (!club) return { ok: false, error: "Add your club's name." };
+  if (!league) return { ok: false, error: "Add your league's name, so a league sponsor can cover you too." };
+  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+  let next = l;
+  let leagueOrg = next.organisations.find((o) => o.kind === "league" && same(o.name, league));
+  if (!leagueOrg) {
+    const r = addOrganisation(next, { kind: "league", name: league, parentId: null }, clock);
+    if (!r.ok) return r;
+    next = r.ledger;
+    leagueOrg = r.value;
+  }
+  let clubOrg = next.organisations.find((o) => o.kind === "club" && same(o.name, club) && o.parentId === leagueOrg!.id);
+  if (!clubOrg) {
+    const r = addOrganisation(next, { kind: "club", name: club, parentId: leagueOrg.id }, clock);
+    if (!r.ok) return r;
+    next = r.ledger;
+    clubOrg = r.value;
+  }
+  next = { ...next, settings: { ...next.settings, clubId: clubOrg.id } };
+  return { ok: true, ledger: next, value: { clubId: clubOrg.id, leagueId: leagueOrg.id } };
+}
+
+export interface NewDeal {
+  sponsorName: string;
+  wording: string;
+  /** The club the season is for, or the league it plays in. */
+  covers: "club" | "league";
+  title: string;
+  termStart: string;
+  termEnd: string;
+  valuePence: number | null;
+  primary: boolean;
+  contract: NonNullable<Deal["contract"]>;
+}
+
+/** Add a deal: the sponsor (reused by name) and the deal, for the season's club or its league. */
+export function startDeal(l: Ledger, input: NewDeal, clock: Clock = systemClock): Result<Deal> {
+  const club = l.organisations.find((o) => o.id === l.settings.clubId);
+  if (!club) return { ok: false, error: "Add your club first." };
+  const orgId = input.covers === "league" ? club.parentId : club.id;
+  if (!orgId) return { ok: false, error: "Your club isn't in a league yet." };
+  if (!input.contract.text.trim()) return { ok: false, error: "Paste the contract, or the email where the deal was agreed." };
+  if (!input.termStart || !input.termEnd) return { ok: false, error: "Add when the deal starts and ends." };
+  if (input.termStart > input.termEnd) return { ok: false, error: "The deal ends before it starts." };
+  const sponsor = addSponsor(l, { name: input.sponsorName, wording: input.wording.trim(), logo: null }, clock);
+  if (!sponsor.ok) return sponsor;
+  let next = sponsor.ledger;
+  if (input.wording.trim() && !sponsor.value.wording) next = { ...next, sponsors: next.sponsors.map((s) => (s.id === sponsor.value.id ? { ...s, wording: input.wording.trim() } : s)) };
+  const title = input.title.trim() || `${sponsor.value.name} ${input.termStart.slice(0, 4)}${input.termEnd.slice(0, 4) !== input.termStart.slice(0, 4) ? `/${input.termEnd.slice(2, 4)}` : ""}`;
+  return addDeal(next, { sponsorId: sponsor.value.id, orgId, title, termStart: input.termStart, termEnd: input.termEnd, valuePence: input.valuePence, primary: input.primary, contract: input.contract, result: null }, clock);
+}

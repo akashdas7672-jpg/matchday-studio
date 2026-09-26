@@ -33,7 +33,7 @@ Per promise, the as-of result (Met, Partial, Missing evidence, Not yet due) come
 - Sponsors: **Add a deal → Confirm what was promised → Watch it fill → Share the report**. One primary action per screen. Plain English: the words ledger, placement and evidence never appear in the UI ("promise", "post", "link", "checked").
 
 ## Demo data
-The fictional Riverside Athletic example gains a fictional league (Riverside & District Sunday League, teams under the club), two fictional sponsors (Bramley's Bakery, club deal with a fictional contract .txt of 7 promises; Millbrook Hardware Co., league-wide deal), and half a season of posts with mixed stages. Everything is labelled fictional.
+The fictional Riverside Athletic example gains a fictional league (Riverside & District League, teams under the club), two fictional sponsors (Bramley's Bakery, club deal with a fictional contract .txt of 7 promises; Millbrook Hardware Co., league-wide deal), and the first eight matchdays of 2026/27 (pre-season plus August) with posts at every stage, so the deal is part-delivered. The Matchday example (5 Sep 2026 v Harbourside Rovers) is the next match, so the loop continues from there. Everything is labelled fictional.
 
 ## Not now, designed for
 Hosted sponsor links, accounts, a brand's view across many clubs, auto-posting. Ids, the org tree and the season file format are server-ready.

@@ -1,22 +1,62 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { useSeason } from "@/components/SeasonProvider";
+import AddDeal from "./AddDeal";
+import ConfirmPromises from "./ConfirmPromises";
+import DealView from "./DealView";
 import SeasonFile from "./SeasonFile";
+import SponsorsHome from "./SponsorsHome";
 
 /**
  * The Sponsors area: Add a deal -> Confirm what was promised -> Watch it
  * fill -> Share the report. One primary action per screen, plain English.
  */
-export default function SponsorsArea({ onMessage }: { onMessage: (text: string) => void }) {
-  const { ready } = useSeason();
+
+export type Screen = { name: "home" } | { name: "add" } | { name: "confirm"; dealId: string } | { name: "deal"; dealId: string };
+
+export default function SponsorsArea({ onMessage, clubHint }: { onMessage: (text: string) => void; clubHint: string }) {
+  const { ready, ledger } = useSeason();
+  const [screen, setScreen] = useState<Screen>({ name: "home" });
+  const main = useRef<HTMLElement | null>(null);
+  const first = useRef(true);
+
+  // A deal that disappears (deleted data, another tab) sends you home.
+  const dealId = screen.name === "confirm" || screen.name === "deal" ? screen.dealId : null;
+  const missing = dealId !== null && ready && !ledger.deals.some((d) => d.id === dealId);
+  useEffect(() => {
+    if (missing) setScreen({ name: "home" });
+  }, [missing]);
+
+  // Each screen starts at the top with its heading focused, so screen readers hear where they are.
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    main.current?.scrollTo({ top: 0 });
+    main.current?.querySelector<HTMLElement>("h1, h2")?.focus({ preventScroll: true });
+  }, [screen]);
+
+  const go = (next: Screen) => setScreen(next);
+
   return (
-    <main className="sponsors" id="sponsors-panel" aria-busy={!ready}>
+    <main ref={main} className="sponsors" id="sponsors-panel" aria-busy={!ready}>
       <div className="sponsors__inner">
-        <header className="sponsors__head">
-          <h1 className="display">Sponsors</h1>
-          <p className="sponsors__sub">What each sponsor was promised, what they got, and the links that prove it.</p>
-        </header>
-        <SeasonFile onMessage={onMessage} />
+        {screen.name === "home" && <SponsorsHome onGo={go} onMessage={onMessage} />}
+        {screen.name === "add" && <AddDeal clubHint={clubHint} onCancel={() => go({ name: "home" })} onAdded={(id) => go({ name: "confirm", dealId: id })} />}
+        {screen.name === "confirm" && !missing && (
+          <ConfirmPromises
+            dealId={screen.dealId}
+            onBack={() => go(ledger.deliverables.some((d) => d.dealId === screen.dealId) ? { name: "deal", dealId: screen.dealId } : { name: "home" })}
+            onDone={(n) => {
+              onMessage(n === 1 ? "1 promise added" : `${n} promises added`);
+              go({ name: "deal", dealId: screen.dealId });
+            }}
+          />
+        )}
+        {screen.name === "deal" && !missing && <DealView dealId={screen.dealId} onGo={go} />}
+        {screen.name === "home" && <SeasonFile onMessage={onMessage} />}
       </div>
     </main>
   );

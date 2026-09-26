@@ -388,7 +388,7 @@ function Studio() {
       </a>
       <Toolbar match={match} fictional={!empty && previewBrief.demo} primary={primary} onStartOver={startBlank} area={area} onArea={setArea} />
       {area === "sponsors" ? (
-        <SponsorsArea onMessage={showToast} />
+        <SponsorsArea onMessage={showToast} clubHint={form.clubName} />
       ) : (
       <main className={`main ${empty ? "main--empty" : ""}`}>
         <Stage
