@@ -32,7 +32,10 @@ describe("motion tokens", () => {
 
   it("uses no one-off durations or curves in components", () => {
     const dir = path.join(root, "components");
-    for (const file of readdirSync(dir)) {
+    const files = readdirSync(dir, { recursive: true, withFileTypes: true }).filter((f) => f.isFile());
+    expect(files.length).toBeGreaterThan(10);
+    for (const f of files) {
+      const file = path.relative(dir, path.join(f.parentPath, f.name));
       const src = readFileSync(path.join(dir, file), "utf8");
       expect(src, file).not.toMatch(/duration:\s*\d/);
       expect(src, file).not.toMatch(/cubic-bezier\(/);

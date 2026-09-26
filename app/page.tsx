@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ExportTray, { type ExportKey, type ExportReadiness } from "@/components/ExportTray";
 import Pitch from "@/components/Pitch";
+import { SeasonProvider } from "@/components/SeasonProvider";
+import SponsorsArea from "@/components/sponsors/SponsorsArea";
 import type { Snap } from "@/lib/sheet";
 import Inspector, { FIELD_ORDER, fieldValue, type Flag, type FocusRequest } from "@/components/Inspector";
 import PackEditor, { currentCopyProblems } from "@/components/PackEditor";
 import ReviewPanel, { type LiveStatus, type Mode } from "@/components/ReviewPanel";
 import Stage, { type View, type Which, type Zoom } from "@/components/Stage";
-import Toolbar, { type PrimaryAction } from "@/components/Toolbar";
+import Toolbar, { type Area, type PrimaryAction } from "@/components/Toolbar";
 import { hasErrors, runChecks, type Finding } from "@/lib/checks";
 import { buildCopyPackText } from "@/lib/copyPack";
 import { localIsoToday } from "@/lib/dates";
@@ -27,6 +29,30 @@ import { generateTemplatePack } from "@/lib/templates";
 const BLANK_JSON = JSON.stringify(toForm(BLANK_BRIEF));
 
 export default function Page() {
+  return (
+    <SeasonProvider>
+      <Studio />
+    </SeasonProvider>
+  );
+}
+
+function Studio() {
+  // Two areas in one page, so the match you're working on survives a visit to Sponsors.
+  const [area, setAreaState] = useState<Area>("matchday");
+  const setArea = (next: Area) => {
+    setAreaState(next);
+    const url = new URL(window.location.href);
+    if (next === "sponsors") url.searchParams.set("area", "sponsors");
+    else url.searchParams.delete("area");
+    window.history.pushState({ area: next }, "", url);
+  };
+  useEffect(() => {
+    const read = () => setAreaState(new URLSearchParams(window.location.search).get("area") === "sponsors" ? "sponsors" : "matchday");
+    read();
+    window.addEventListener("popstate", read);
+    return () => window.removeEventListener("popstate", read);
+  }, []);
+
   const [form, setForm] = useState<FormState>(() => toForm(BLANK_BRIEF));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [photo, setPhoto] = useState<PhotoState | null>(null);
@@ -357,10 +383,13 @@ export default function Page() {
       <span className="sr-only" role="status" aria-live="polite">
         {announcement}
       </span>
-      <a className="skip" href="#stage-panel">
-        Skip to your posts
+      <a className="skip" href={area === "sponsors" ? "#sponsors-panel" : "#stage-panel"}>
+        {area === "sponsors" ? "Skip to sponsors" : "Skip to your posts"}
       </a>
-      <Toolbar match={match} fictional={!empty && previewBrief.demo} primary={primary} onStartOver={startBlank} />
+      <Toolbar match={match} fictional={!empty && previewBrief.demo} primary={primary} onStartOver={startBlank} area={area} onArea={setArea} />
+      {area === "sponsors" ? (
+        <SponsorsArea onMessage={showToast} />
+      ) : (
       <main className={`main ${empty ? "main--empty" : ""}`}>
         <Stage
           view={view}
@@ -464,6 +493,7 @@ export default function Page() {
           </nav>
         )}
       </main>
+      )}
       <ExportTray
         open={exportOpen}
         onClose={() => setExportOpen(false)}
