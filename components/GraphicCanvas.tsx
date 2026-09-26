@@ -35,6 +35,8 @@ interface Props {
   onRendered?: (regions: Region[], fontsSettled: boolean, fontsLoaded: boolean) => void;
   /** Change this to play the build (DESIGN.md, Motion, moment 1). */
   buildNonce?: number;
+  /** Start the build this many ms late (while the frame morphs in). */
+  buildDelay?: number;
   /** A hidden canvas during a build: its first draw waits for idle time instead of competing with the reveal. */
   deferNonce?: number;
 }
@@ -44,7 +46,7 @@ interface Props {
  * Downloads read straight from this element, so preview and PNG match: the
  * build plays in overlays and always ends with the full, normal draw.
  */
-export default function GraphicCanvas({ canvasRef, width, height, label, drawKey, draw, onRendered, buildNonce = 0, deferNonce = 0 }: Props) {
+export default function GraphicCanvas({ canvasRef, width, height, label, drawKey, draw, onRendered, buildNonce = 0, buildDelay = 0, deferNonce = 0 }: Props) {
   const [fonts, setFonts] = useState<{ settled: boolean; loaded: boolean }>({ settled: false, loaded: false });
   const latest = useRef({ draw, onRendered, fonts, drawKey });
   latest.current = { draw, onRendered, fonts, drawKey };
@@ -90,6 +92,7 @@ export default function GraphicCanvas({ canvasRef, width, height, label, drawKey
       ...images,
       width,
       height,
+      delay: buildDelay,
       onDone: () => {
         animating.current = false;
         handle = null;
@@ -110,7 +113,7 @@ export default function GraphicCanvas({ canvasRef, width, height, label, drawKey
 
   useEffect(() => {
     // During a build the real canvas is covered by the stand-in: draw it when the main thread is idle.
-    if (animating.current) return whenIdle(drawFull, BUILD.total - DUR.base);
+    if (animating.current) return whenIdle(drawFull, buildDelay + BUILD.total - DUR.base);
     if (deferNonce && deferred.current !== deferNonce) {
       return whenIdle(() => {
         deferred.current = deferNonce;

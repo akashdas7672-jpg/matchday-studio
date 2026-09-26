@@ -73,6 +73,7 @@
   /* Derived: the stagger grid is half of fast; the build is 16 steps; the toast holds for 3 × hero. */
   --stagger: calc(var(--dur-fast) / 2);
   --build-total: calc(var(--stagger) * 16);
+  --build-after-morph: calc(var(--stagger) * 7);
   --toast-hold: calc(var(--dur-hero) * 3);
 
   --toolbar-h: 60px;
@@ -537,15 +538,6 @@ p {
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 24px 60px rgba(0, 0, 0, 0.55), 0 4px 14px rgba(0, 0, 0, 0.35);
   transition: width var(--dur-base) var(--ease-out), height var(--dur-base) var(--ease-out);
 }
-.artframe[data-build] {
-  animation: frame-in var(--dur-base) var(--ease-out) both;
-}
-@keyframes frame-in {
-  from {
-    opacity: 0;
-    transform: translateY(14px) scale(0.975);
-  }
-}
 .art {
   position: absolute;
   inset: 0;
@@ -592,6 +584,37 @@ p {
   border-radius: 999px;
   white-space: nowrap;
 }
+/* Moment 2 and 4: the graphic morphs between screens and styles (View Transitions). */
+[data-morph="hero"] {
+  view-transition-name: hero-art;
+}
+::view-transition {
+  pointer-events: none; /* nothing blocks input, even mid-morph */
+}
+::view-transition-group(hero-art) {
+  animation-duration: var(--dur-hero);
+  animation-timing-function: var(--ease-inout);
+}
+::view-transition-old(hero-art),
+::view-transition-new(hero-art) {
+  height: 100%;
+  animation-duration: var(--dur-hero);
+  animation-timing-function: var(--ease-inout);
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--dur-base);
+  animation-timing-function: var(--ease-out);
+}
+.morph-snapshot {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
 /* The build: overlays that carry each piece in, then vanish as the canvas draws the export frame. */
 .build {
   position: absolute;
@@ -669,7 +692,7 @@ p {
   font-size: 13px;
   font-weight: 600;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
-  animation: notice-in var(--dur-base) var(--ease-spring) var(--build-total) both;
+  animation: notice-in var(--dur-base) var(--ease-spring) calc(var(--build-after-morph) + var(--build-total)) both;
 }
 .stage__notice::before {
   content: "";
@@ -1790,5 +1813,10 @@ details.more[open] > summary::before {
   .skeleton span,
   .toast {
     animation: none;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }

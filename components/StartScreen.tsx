@@ -85,7 +85,7 @@ export default function StartScreen({ onMake, onFillIn, onExample }: Props) {
             </div>
           </form>
           <figure className="start__example">
-            <div className="start__art">
+            <div className="start__art" data-morph="hero">
               <GraphicCanvas
                 canvasRef={exampleRef}
                 width={RESULT_W}

@@ -26,6 +26,8 @@ interface Options {
   pieces: AnimPiece[];
   width: number;
   height: number;
+  /** Start everything this many ms late (the stand-in shows meanwhile). */
+  delay?: number;
   onDone: () => void;
 }
 
@@ -53,7 +55,9 @@ function pieceElement(o: Options, p: AnimPiece, source: HTMLCanvasElement, rect 
 export function playBuild(o: Options): BuildHandle {
   const spring = springOrFallback();
   const anims: Animation[] = [];
-  const run = (el: Element, keyframes: Keyframe[], timing: KeyframeAnimationOptions) => anims.push(el.animate(keyframes, { fill: "both", ...timing }));
+  const lead = o.delay ?? 0;
+  const run = (el: Element, keyframes: Keyframe[], timing: KeyframeAnimationOptions) =>
+    anims.push(el.animate(keyframes, { fill: "both", ...timing, delay: lead + Number(timing.delay ?? 0) }));
   const index: Record<BuildLayer, number> = { score: 0, word: 0, scorers: 0, next: 0 };
 
   // The stand-in: everything except the build layers, over the real canvas.
@@ -98,7 +102,7 @@ export function playBuild(o: Options): BuildHandle {
   run(ring, [{ opacity: 0, transform: "scale(1.015)" }, { opacity: 1, offset: 0.35 }, { opacity: 0, transform: "scale(1)" }], { duration: BUILD.flash.dur, delay: BUILD.flash.at, easing: EASE.out });
 
   // The master clock: the whole sequence, whatever the pieces are.
-  const master = o.host.animate([{ opacity: 1 }, { opacity: 1 }], { duration: BUILD.total });
+  const master = o.host.animate([{ opacity: 1 }, { opacity: 1 }], { duration: lead + BUILD.total });
   let settled = false;
   const clear = () => {
     window.clearTimeout(fallback);
@@ -129,7 +133,7 @@ export function playBuild(o: Options): BuildHandle {
   window.addEventListener("keydown", onKey);
   master.finished.then(finish).catch(() => undefined);
   // Hidden tabs don't run the rendering steps that resolve `finished`; timers still fire there.
-  const fallback = window.setTimeout(finish, BUILD.total + DUR.base);
+  const fallback = window.setTimeout(finish, lead + BUILD.total + DUR.base);
 
   return {
     skip,

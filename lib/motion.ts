@@ -91,4 +91,6 @@ export const BUILD = {
   /** One volt flash: full time. */
   flash: { at: 14 * STAGGER, dur: DUR.fast },
   total: 16 * STAGGER,
+  /** Coming from the start screen, the build starts as the morphing frame lands (about two-thirds of hero). */
+  afterMorph: 7 * STAGGER,
 } as const;

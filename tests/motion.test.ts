@@ -57,7 +57,8 @@ describe("motion tokens", () => {
 
   it("the build sits on the stagger grid and lasts 1.2s at most", () => {
     expect(STAGGER).toBe(DUR.fast / 2);
-    for (const at of [BUILD.tiles.at, BUILD.word.at, BUILD.scorers.at, BUILD.next.at, BUILD.flash.at, BUILD.total]) expect(at % STAGGER).toBe(0);
+    for (const at of [BUILD.tiles.at, BUILD.word.at, BUILD.scorers.at, BUILD.next.at, BUILD.flash.at, BUILD.total, BUILD.afterMorph]) expect(at % STAGGER).toBe(0);
+    expect(BUILD.afterMorph).toBeLessThan(DUR.hero); // the build starts before the morph has fully landed
     expect(BUILD.total).toBeLessThanOrEqual(1200);
     expect(BUILD.flash.at + BUILD.flash.dur).toBeLessThanOrEqual(BUILD.total);
     expect(BUILD.next.at + BUILD.next.dur).toBeLessThanOrEqual(BUILD.total);

@@ -34,6 +34,8 @@ interface Props {
   onLayout: (layout: Layout) => void;
   /** Changes when the graphic should build in (after Make my post). */
   buildNonce: number;
+  /** Wait this long before building (while the frame morphs in from the start screen). */
+  buildDelay?: number;
   children?: ReactNode;
 }
 
@@ -70,6 +72,7 @@ export default function Stage({
   layout,
   onLayout,
   buildNonce,
+  buildDelay = 0,
   children,
 }: Props) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
@@ -155,7 +158,7 @@ export default function Stage({
             {view === "copy" && <div className="sheet paper">{children}</div>}
             {/* Canvases stay mounted on the Caption tab so downloads always work. */}
             <div hidden={view === "copy"} style={{ display: view === "copy" ? "none" : "contents" }}>
-              <div className="artframe" key={buildNonce} data-build={buildNonce ? "true" : undefined} style={{ width: frameW, height: frameH }}>
+              <div className="artframe" data-morph="hero" key={buildNonce} style={{ width: frameW, height: frameH }}>
                 {(["result", "story"] as Which[]).map((which) => (
                   <div key={which} className="art" data-active={which === active} aria-hidden={which !== active}>
                     <GraphicCanvas
@@ -169,6 +172,7 @@ export default function Stage({
                       }
                       drawKey={drawKey}
                       buildNonce={which === active ? buildNonce : 0}
+                      buildDelay={buildDelay}
                       deferNonce={which === active ? 0 : buildNonce}
                       draw={(ctx, extras) => (which === "result" ? drawResultGraphic(ctx, { ...spec, ...extras }) : drawStoryGraphic(ctx, { ...spec, ...extras }))}
                       onRendered={(r, settled, loaded) => {

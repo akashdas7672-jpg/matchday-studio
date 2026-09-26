@@ -14,7 +14,8 @@ import { describedForm, parseMatchDescription } from "@/lib/describe";
 import { factGuard } from "@/lib/factGuard";
 import { draftBrief, parseForm, toForm, type FormState } from "@/lib/form";
 import type { Layout } from "@/lib/graphics/common";
-import { DUR } from "@/lib/motion";
+import { BUILD, DUR, reducedMotion } from "@/lib/motion";
+import { morph } from "@/lib/morph";
 import { slug } from "@/lib/format";
 import { BLANK_BRIEF } from "@/lib/sample";
 import { GenerateErrorSchema, GenerateResponseSchema, PackCopySchema, describeCopyIssues, type Brief, type Pack, type PackCopy } from "@/lib/schemas";
@@ -53,6 +54,7 @@ export default function Page() {
   const [describeNote, setDescribeNote] = useState<string | null>(null);
   const [layout, setLayout] = useState<Layout>("scoreline");
   const [buildNonce, setBuildNonce] = useState(0);
+  const [buildDelay, setBuildDelay] = useState(0);
   // Brief visible confirmation for things that happened (saved, copied, written). Announced too.
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
   const showToast = (text: string) => {
@@ -114,15 +116,19 @@ export default function Page() {
     setFlags({});
     setDescribeNote(null);
     setBuildNonce(0);
+    setBuildDelay(0);
   };
   const confirmReplaceEdits = () =>
     !edited || window.confirm("You have edited the copy by hand. This will replace those edits. Continue?");
 
   const loadExample = () => {
     if (!confirmReplaceEdits()) return;
-    applySession(loadExampleSession(currentSession()));
-    setStarted(true);
-    setView((v) => (v === "copy" ? "result" : v));
+    // From the start screen the example graphic morphs into the stage (moment 2).
+    morph("stage", () => {
+      applySession(loadExampleSession(currentSession()));
+      setStarted(true);
+      setView((v) => (v === "copy" ? "result" : v));
+    });
   };
   // Start over is confirmed in place by the toolbar / inspector control, so no popup here.
   const startBlank = () => {
@@ -132,8 +138,10 @@ export default function Page() {
     setView("result");
   };
   const createMine = (clubName: string) => {
-    if (clubName.trim()) setForm((f) => ({ ...f, clubName: clubName.trim() }));
-    setStarted(true);
+    morph("stage", () => {
+      if (clubName.trim()) setForm((f) => ({ ...f, clubName: clubName.trim() }));
+      setStarted(true);
+    });
     focusField(clubName.trim() ? "opponent" : "clubName");
   };
 
@@ -158,6 +166,7 @@ export default function Page() {
     setDescribeNote(note);
     setAnnouncement(note);
     setBuildNonce(Date.now()); // the graphic builds in: score, then scorers, then next game
+    setBuildDelay(reducedMotion() ? 0 : BUILD.afterMorph); // ...as the morphing frame lands
     // Open the group with the first highlighted field. On phones the form stays closed so the graphic shows first.
     const first = FIELD_ORDER.find((k) => next[k]);
     if (first) setFocusRequest({ field: first, nonce: Date.now() });
@@ -364,7 +373,8 @@ export default function Page() {
           onFocusField={focusField}
           onTryExample={loadExample}
           onCreate={createMine}
-          onDescribe={describeMatch}
+          onDescribe={(club, text) => morph("stage", () => describeMatch(club, text))}
+          buildDelay={buildDelay}
           isDraft={!liveBrief}
           notice={Object.keys(flags).length ? describeNote : null}
           layout={layout}
