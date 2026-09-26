@@ -381,10 +381,15 @@ p {
   gap: 8px;
   line-height: 1;
   white-space: nowrap;
-  transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+  /* Released buttons spring back (base, spring); pressing is fast (see :active). */
+  transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-base) var(--ease-spring);
 }
-.btn:active:not(:disabled) {
-  transform: translateY(1px) scale(0.985);
+/* Moment 6: buttons compress on press. */
+.btn:active:not(:disabled),
+.btn[data-pressed] {
+  transform: scale(0.97);
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease-out);
 }
 .btn:disabled {
   opacity: 0.4;
@@ -594,7 +599,8 @@ p {
   border-color: var(--text);
 }
 .stylebtn:active {
-  transform: translateY(1px);
+  transform: scale(0.97);
+  transition: transform var(--dur-fast) var(--ease-out);
 }
 .stylebtn__label {
   display: inline-flex;
@@ -1106,6 +1112,7 @@ html[data-vt="view"]::view-transition-new(hero-art) {
   padding: 4px 16px 20px;
 }
 .field {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -1167,6 +1174,30 @@ html[data-vt="view"]::view-transition-new(hero-art) {
 .field [data-flag="check"] {
   border-color: var(--warn);
   background: var(--warn-bg);
+}
+/* Moment 6: a flagged field pulses once, after the build, so the eye moves graphic -> notice -> fields. */
+.field:has(> [data-flag])::before {
+  content: "";
+  position: absolute;
+  inset: -6px -8px;
+  border: 2px solid var(--warn);
+  border-radius: var(--r-panel);
+  opacity: 0;
+  pointer-events: none;
+  animation: flag-pulse var(--dur-hero) var(--ease-out) calc(var(--build-after-morph) + var(--build-total) + var(--dur-base)) 1 both;
+}
+@keyframes flag-pulse {
+  0% {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  25% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.03);
+  }
 }
 .flag {
   display: inline-flex;
@@ -1603,6 +1634,7 @@ details.more[open] > summary::before {
   background: rgba(126, 226, 160, 0.12);
   color: var(--ok);
   font-weight: 700;
+  transform-origin: 12px 50%;
   animation: stamp var(--dur-base) var(--ease-spring) both;
 }
 .export-row .ok::before {
@@ -1616,15 +1648,25 @@ details.more[open] > summary::before {
   color: var(--night);
   font-size: 12px;
   font-weight: 900;
+  animation: check-pop var(--dur-base) var(--ease-spring) var(--dur-fast) both;
 }
+/* The stamp lands with weight: big, tilted, then down hard. The check pops a beat later. */
 @keyframes stamp {
   0% {
-    transform: scale(0.6);
+    transform: scale(1.6) rotate(-6deg);
     opacity: 0;
   }
-  60% {
-    transform: scale(1.06);
+  40% {
     opacity: 1;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes check-pop {
+  from {
+    transform: scale(0);
   }
 }
 .export-row .warn {
@@ -1671,10 +1713,11 @@ details.more[open] > summary::before {
   font-size: 14px;
   font-weight: 900;
 }
+/* The toast rises and settles with the spring's small overshoot. */
 @keyframes toast-in {
   from {
     opacity: 0;
-    transform: translate(-50%, 24px) scale(0.96);
+    transform: translate(-50%, 32px) scale(0.94);
   }
 }
 @keyframes toast-out {
