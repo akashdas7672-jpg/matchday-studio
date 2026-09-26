@@ -142,26 +142,55 @@ Nothing is shown while the text is fine. Editing in a number, a quotation or a s
 
 The Season area has three sections: **Results**, **Sponsors** and **Pack**. Each team plays one sport, set when the team is added (a club can have a football side and a cricket XI); nothing asks for a sport per match, and the Matchday screens are unchanged apart from the header link now saying "Season".
 
-**Results in** (never fetched or scraped: England has no official grassroots results feed, FA Full-Time has no API and its terms forbid scraping):
+**Football results in** (never fetched or scraped: England has no official grassroots results feed, FA Full-Time has no API and its terms forbid scraping):
 - **Paste your season so far**: one result per line, as copied from the club's own results page, a spreadsheet or WhatsApp ("Sat 8 Aug: Riverside Athletic 2-0 Westmoor Wanderers (Okafor, Elsworth pen)", "Castleview 2 Riverside Athletic 1", "12 Sep Oakfield Town v Riverside Athletic - postponed", "[19/09/2026, 17:12] Sam: FT Riverside 3-3 Kingsbridge! Goals Okafor 2 (1 pen), Lee"). Headings are skipped; anything else unreadable is listed, never guessed.
 - **One result**: the Matchday one-sentence reader (unchanged), plus postponed/abandoned/walkover and penalties/assists.
 - **A league secretary's CSV** ([template](lib/sport/football/csv.ts), downloadable in the app): every club's results at once. Only with someone confirming "this file has every result in the competition" can a league table be worked out.
 
-Everything goes through the same **review step**: each result as read, what the reader was unsure of ("check") or couldn't find ("missing"), and a named person confirming. Missing things must be fixed or left out. Results already in the season are shown and skipped.
+**Cricket results in**:
+- **From Play-Cricket**: the club's own results and scorecards through the documented Play-Cricket API, fetched server-side with the club's own token (see below).
+- **Paste your season so far**: "25/04/2026 Riverside CC 212/7 (45 ov) v Harbourside CC 189 (43.1 ov), won by 23 runs", "2 May: Won by 4 wickets at Eastfield CC. They were all out for 156, we made 157/6", "23 May: washed out v Millford CC".
+- **One result**: "Won by 5 wickets chasing 187. Sam 64 not out, Priya 3-22". Totals use the UK/India notation, runs/wickets (187/6); the Australian 6/187 is read the UK way and flagged "Check this". A total that isn't given stays blank (never worked out from the margin), wickets from "by N wickets" are flagged, and totals that disagree with a runs margin are flagged, not corrected.
+- **Type in a scorecard**: date, opponent, result, both totals with overs, our batting (runs, balls, 4s, 6s, not out) and bowling (O-M-R-W). The margin is worked out from the totals, so it can't disagree with them.
+
+Everything goes through the same **review step**, behind one adapter interface per sport ([lib/sport/adapter.ts](lib/sport/adapter.ts)): each result as read, what the reader was unsure of ("Check this") or couldn't find ("Missing"), and a named person confirming. Missing things must be fixed or left out. Results already in the season are shown and skipped. For cricket, the reviewer can also mark a hat-trick (scorecards, including Play-Cricket's, don't record one).
 
 **Football result types**: played (win/draw/loss), abandoned (a score at the time is kept for the record but counts for nothing), postponed, awarded/walkover. Scorers with own goals (credited to the team, never a player) and penalties; assists if given.
 
+**Cricket result types** (MCC Laws, Law 16, plus how leagues record the rest): won by runs, won by wickets, tie, draw, no result (started, not finished), abandoned (no ball bowled, e.g. a washout), conceded, and DLS (a win, tie or no result reached with DLS; the margin is kept if known, never computed). Innings totals as runs/wickets/overs; batting runs, balls, 4s, 6s and not out; bowling O-M-R-W. Default league points are the Kent Cricket League 2026 playing conditions (win 18, tie 10, abandoned 9, incomplete 6, conceded 18/0), set per competition.
+
 **Season memory** (deterministic, from confirmed results only): W/D/L, goals for and against, clean sheets, form (last five), streaks (longest unbeaten, longest winning, current), top scorers, assists, and milestones: hat-tricks, 10th/20th/… goal of the season, and first goal for the club (only when the club ticks "new this season"; the results alone can't know). **League tables** only from complete results (never one club's partial data), with the FA Standard Code of Rules: 3/1/0 points (Rule 22(A)), ties broken by goal difference, goals scored, then wins (anything still level is marked for the league), and walkovers giving points "without the awarding of goals" (Rule 20(E)). Youth competitions use no goal difference.
 
-**The pack** (one button, any date range): "Catch up this season so far" for a season in progress, "Rebuild a finished season" for one that's over, and a weekly pack for the last seven days on the team's chosen day (Monday by default; football runs August–May). The ZIP holds `results/` (every result graphic not already posted, feed and story, Scoreline or Classic), `players/` (player of the match cards, `stats.csv`), `season/` (season in numbers, top scorer, milestones), `sponsors/` (each sponsor's report and a list of pack graphics carrying them), `captions.csv`, a one-page `summary.html` for the committee (record, leaders, milestones, per sponsor what they received or would have received, results, a league table only if complete) and `README.txt`. A result more than a week old is a catch-up: "SEASON CATCH-UP · POSTED NOW" on the graphic, "posted now" in the captions. Pack graphics are recorded against the sponsor promises they carry, like any download.
+**Cricket season memory**: won/lost/tied/drawn/no result/abandoned (DLS and conceded counted too), form, streaks (a washout or no result neither extends nor breaks a run; a tie or draw keeps a side unbeaten), runs, batting average (runs ÷ dismissals, so not-outs are handled; a batter never out has no average), strike rate (only over innings with balls recorded), highest score, 4s and 6s; wickets, overs (in balls, six to an over), bowling average, economy (per six-ball over, only over spells with overs and runs), best figures; leaders (top run-scorer, top wicket-taker) and milestones: 50, 100, five-for and hat-trick. No cricket league table is computed: league tables add bonus points the results don't carry, so the league's own table is the one to use.
 
-**Sponsorship tiers**: title, "powered by", associate and official partner, each with a placement per kind of graphic ([lib/sport/sponsorship.ts](lib/sport/sponsorship.ts)), plus football inventory suggestions (pitchside boards, shirt sleeve, player-of-the-match sponsor).
+**The pack** (one button, any date range): "Catch up this season so far" for a season in progress, "Rebuild a finished season" for one that's over (its window has ended, or it's the window's last month and the last result is a fortnight old), and a weekly pack for the last seven days on the team's chosen day (Monday by default; football runs August–May, UK cricket April–September). The ZIP holds `results/` (every result graphic not already posted, feed and story, Scoreline or Classic), `players/` (player of the match cards, `stats.csv`), `season/` (season in numbers, top scorer or top run-scorer and top wicket-taker, milestones), `sponsors/` (each sponsor's report and a list of pack graphics carrying them), `captions.csv`, a one-page `summary.html` for the committee (record, leaders, milestones, per sponsor what they received or would have received, results, a league table only if complete) and `README.txt`. A result more than a week old is a catch-up: "SEASON CATCH-UP · POSTED NOW" on the graphic, "posted now" in the captions. Pack graphics are recorded against the sponsor promises they carry, like any download.
+
+**Sponsorship tiers**: title, "powered by", associate and official partner, each with a placement per kind of graphic ([lib/sport/sponsorship.ts](lib/sport/sponsorship.ts)), chosen on the deal's screen, which also suggests what else clubs of that sport sell. Football: pitchside boards, shirt sleeve, player-of-the-match sponsor. Cricket: boundary boards, sight screens, match-ball sponsor (thanked in the caption of each home match).
+
+**Cricket graphics**: Result in feed (1080×1350) and story (1080×1920), Classic and Scoreline: the result word, the margin (and DLS), each innings' total and overs in batting order, and our best performances (a player who batted and bowled well is one line, "31* · 4-18"). Same rules as football: deterministic, every number from the scorecard (tested), draw-call snapshots, and the same build animation (word, then totals, then performers), which plays in the result preview under Season › Results › Graphic. A washout or conceded match is a caption only. Player of the match and the season cards are shared by both sports.
 
 **Rules the engine obeys** ([lib/sport/rights](lib/sport/rights)): graphics from data only (a test draws every pack graphic and checks each number on it traces to a confirmed result); no broadcast footage; league and governing-body marks only with written permission; a club's own marks only when it's the customer; Formula 1 marks (including "Grand Prix") and WWE names and marks hard-blocked from every template, graphic, caption and pack. **Junior teams**: no player names, photos or individual stats until the club confirms consent; for FA U7–U11 no results, scores or tables are published at all (FA Youth Standard Code of Rules, Rule 21(D)).
 
 **Words**: every caption, graphic label, milestone and summary line comes from a locale catalog ([lib/i18n](lib/i18n)), en-GB only for now; a test renders everything with a pseudo-locale to prove nothing bypasses it. (The original Matchday renderers' labels, like FULL TIME, are still in code.)
 
-**Example**: "Load the example season" (Season › Results, empty device) adds Riverside Athletic's 2026/27 league season so far: six matches, one postponed, one with an own goal, a hat-trick and a first goal for the club, pasted through the real reader and confirmed.
+**Example**: "Load the example season" (Season › Results, empty device) adds two fictional clubs. Riverside Athletic's 2026/27 football league season so far: six matches, one postponed, one with an own goal, a hat-trick and a first goal for the club, pasted through the real reader and confirmed. Riverside CC 1st XI's full 2026 cricket season: 18 Saturdays, ten wins (one on DLS), five defeats, a tie, a washout and a no result, with a century, a five-for and a hat-trick added at review, generated as Play-Cricket-shaped data ([lib/demo/cricket.ts](lib/demo/cricket.ts)) and read through the real Play-Cricket mapper and review step, with a title sponsor and a match-ball sponsor. Switch between the teams at the top of Season.
+
+### Play-Cricket
+
+The ECB doesn't onboard start-ups; each club gives us its own token. **How a club gets one**: the club's main admin or a committee member asks the Play-Cricket help desk (https://play-cricket.ecb.co.uk/hc/en-us/requests/new) for API access, signs the agreement on the club's behalf and authorises access; the ECB then issues an API key. The site ID is in the footer of the club's Play-Cricket site.
+
+**Where tokens go**: the server's `.env.local`, one block per pilot club (see [.env.example](.env.example)): `PLAY_CRICKET_CLUBS=riverside`, `PLAY_CRICKET_RIVERSIDE_SITE_ID`, `PLAY_CRICKET_RIVERSIDE_TOKEN`, `PLAY_CRICKET_RIVERSIDE_NAME`. Tokens are read only by [lib/server/playCricket.ts](lib/server/playCricket.ts) (`server-only`), never sent to the browser, never logged (URLs are redacted), never cached, never in errors. `npm run check:bundle -- <token>` after a build made with a canary token proves the token isn't in anything the browser loads.
+
+**Endpoints used, checked against the official API documentation** (Play-Cricket help centre, "API – Experienced Developers Only", https://play-cricket.ecb.co.uk/hc/en-us/sections/360000978518):
+- `GET /api/v2/sites/{site_id}/teams.json?api_token=` → `teams[]` (id, team_name, nickname): to choose the team.
+- `GET /api/v2/result_summary.json?api_token=&site_id=&season=&team_id=` (site_id and season required) → `result_summary[]`: result, result_description, result_applied_to, innings (team_batting_id, runs, wickets, overs, declared, revised_target_runs/overs), last_updated (dd/mm/yyyy).
+- `GET /api/v2/match_detail.json?api_token=&match_id=` → `match_details[]`: innings with `bat[]` (batsman_name, how_out, "no" = not out, runs, fours, sixes, balls) and `bowl[]` (bowler_name, overs, maidens, runs, wickets), no_of_players.
+
+Also verified but not used: matches.json, players, league_table.json, competition_teams.json, competitions.json, clubs.json. Not verified (no documentation found): deleted_matches.
+
+**Polite by design**, as the documentation asks (no fixed rate limit, but the ECB reserves the right to limit and revokes access for irregular patterns; fetch after play and cache): one request at a time at least 1.1 s apart; a season's result summary reused for six hours unless "Ask Play-Cricket again"; a scorecard fetched only when that match's `last_updated` changed (the documented pattern), from a local cache in `.cache/play-cricket` (git-ignored; match data only); a 429 stops the run. Values arrive as strings and blanks as ""; a blank stays blank and is flagged. Play-Cricket gives no DLS margin and records no hat-tricks, so neither is worked out. A mock Play-Cricket server ([tests/season/playCricketMock.ts](tests/season/playCricketMock.ts)) checks all of this in the tests.
+
+**Terms to settle before using a real club's token**: Play-Cricket's general terms (https://www.play-cricket.com/terms_and_conditions) forbid commercial use "including to provide services to any third party", combining its content with other software, and access "using automated means", without the ECB's written consent. The API agreement a club signs is separate and wasn't available to read. Before a paid pilot, the club's agreement (or the ECB help desk, in writing) should confirm that we may fetch and use the club's data on its behalf.
 
 ## Sponsors: contract → content → proof → renewal
 
@@ -222,6 +251,7 @@ app/
   api/status/route.ts    Tells the UI whether Live mode is configured
   api/contract/route.ts  Optional AI promise suggestions, quote-checked (key only)
   api/summary/route.ts   Optional AI report summary, claim-checked in the browser (key only)
+  api/play-cricket/route.ts  Play-Cricket teams and seasons, server-side with each club's token
 components/
   Toolbar.tsx            Wordmark, result, fictional tag, Start over, one primary action
   StartOver.tsx          In-place "Clear everything?" confirmation
@@ -248,8 +278,9 @@ lib/
   contract/              Contract reading: suggestions, clause refs, quote location; Club Desk ports; model adapter
   proof/                 Sponsor Proof ports (calculation, dates, sums, review, report, narrative, AI adapter)
   sponsors/              Report and renewal pack, work lists, sponsors on graphics, formatting
-  demo/                  The fictional example season: sponsors, contract, football results
-  sport/                 Sports as adapters (types, registry, football), calendar, sponsorship tiers, rights rulebook
+  demo/                  The fictional example seasons: sponsors, contracts, football results, a Play-Cricket-shaped cricket season
+  sport/                 Sports as adapters (types, registry, football, cricket with the Play-Cricket mapper and connector), calendar, sponsorship tiers, rights rulebook
+  server/                Server-only: Play-Cricket clubs and tokens from the environment, file cache
   season/                Drafts and readers' shared parts, review actions, the pack planner, summary page, ZIP writer
   i18n/                  Locale catalog for every generated word
 tests/                   vitest suite
@@ -273,4 +304,6 @@ Manual (in-app browser): main flow at desktop and mobile widths, canvas export d
 - The AI promise suggestions and AI report summary have not been run against a real key; both are covered by tests with a stubbed model, and both are refused without a key.
 - One layout family per graphic; no alternative templates yet.
 - Fonts load from Google Fonts at runtime; offline, the fallback stack is used and graphics look slightly different.
+- The Play-Cricket connector has only run against the mock server: no real club token was available. Field names follow the official documentation (some of it dated 2018).
+- Cricket: no league table (bonus points), no DLS margin from Play-Cricket, no two-innings (declaration) match tested beyond the model, and "no result" is how leagues record it (the Laws have no such term).
 - Single language (British English).
