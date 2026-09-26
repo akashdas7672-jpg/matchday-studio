@@ -10,8 +10,9 @@ import SeasonFile from "./SeasonFile";
 import SponsorsHome from "./SponsorsHome";
 
 /**
- * The Sponsors area: Add a deal -> Confirm what was promised -> Watch it
- * fill -> Share the report. One primary action per screen, plain English.
+ * Sponsors (a section of the Season area): Add a deal -> Confirm what was
+ * promised -> Watch it fill -> Share the report. One primary action per
+ * screen, plain English.
  */
 
 export type Screen = { name: "home" } | { name: "add" } | { name: "confirm"; dealId: string } | { name: "deal"; dealId: string } | { name: "report"; dealId: string };
@@ -19,7 +20,7 @@ export type Screen = { name: "home" } | { name: "add" } | { name: "confirm"; dea
 export default function SponsorsArea({ onMessage, clubHint }: { onMessage: (text: string) => void; clubHint: string }) {
   const { ready, ledger } = useSeason();
   const [screen, setScreen] = useState<Screen>({ name: "home" });
-  const main = useRef<HTMLElement | null>(null);
+  const main = useRef<HTMLDivElement | null>(null);
   const first = useRef(true);
 
   // A deal that disappears (deleted data, another tab) sends you home.
@@ -35,15 +36,14 @@ export default function SponsorsArea({ onMessage, clubHint }: { onMessage: (text
       first.current = false;
       return;
     }
-    main.current?.scrollTo({ top: 0 });
+    main.current?.closest("main")?.scrollTo({ top: 0 });
     main.current?.querySelector<HTMLElement>("h1, h2")?.focus({ preventScroll: true });
   }, [screen]);
 
   const go = (next: Screen) => setScreen(next);
 
   return (
-    <main ref={main} className="sponsors" id="sponsors-panel" aria-busy={!ready}>
-      <div className="sponsors__inner">
+    <div ref={main} className="sponsors__inner" aria-busy={!ready}>
         {screen.name === "home" && <SponsorsHome onGo={go} onMessage={onMessage} />}
         {screen.name === "add" && <AddDeal clubHint={clubHint} onCancel={() => go({ name: "home" })} onAdded={(id) => go({ name: "confirm", dealId: id })} />}
         {screen.name === "confirm" && !missing && (
@@ -61,7 +61,6 @@ export default function SponsorsArea({ onMessage, clubHint }: { onMessage: (text
           <ReportView sponsorId={ledger.deals.find((d) => d.id === screen.dealId)!.sponsorId} onBack={() => go({ name: "deal", dealId: screen.dealId })} />
         )}
         {screen.name === "home" && <SeasonFile onMessage={onMessage} />}
-      </div>
-    </main>
+    </div>
   );
 }

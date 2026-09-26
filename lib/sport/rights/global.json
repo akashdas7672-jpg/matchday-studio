@@ -1,0 +1,24 @@
+{
+  "scope": "all",
+  "rules": [
+    { "id": "data-only", "text": "Graphics are drawn from the club's results data only. Every number on a graphic traces to a confirmed result." },
+    { "id": "no-footage", "text": "No broadcast footage, stills from broadcasts, or other people's video, in any template or pack." },
+    { "id": "governing-marks", "text": "League, competition and governing-body logos and marks are used only with that body's written permission, recorded in the season. Names may be written as plain text to state a fact." },
+    { "id": "club-marks", "text": "A club's crest and marks are used only when that club is the customer." },
+    { "id": "hard-blocks", "text": "Formula 1 marks (including \"Grand Prix\") and WWE names, marks and footage never appear in any template, graphic, caption or pack." }
+  ],
+  "blocked": [
+    { "term": "Formula 1", "owner": "Formula 1" },
+    { "term": "Formula One", "owner": "Formula 1" },
+    { "term": "F1", "owner": "Formula 1" },
+    { "term": "Grand Prix", "owner": "Formula 1" },
+    { "term": "Grand-Prix", "owner": "Formula 1" },
+    { "term": "WWE", "owner": "WWE" },
+    { "term": "World Wrestling Entertainment", "owner": "WWE" },
+    { "term": "WrestleMania", "owner": "WWE" },
+    { "term": "SmackDown", "owner": "WWE" },
+    { "term": "SummerSlam", "owner": "WWE" },
+    { "term": "Royal Rumble", "owner": "WWE" },
+    { "term": "Monday Night Raw", "owner": "WWE" }
+  ]
+}

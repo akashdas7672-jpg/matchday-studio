@@ -2,14 +2,17 @@ import { z } from "zod";
 import { isValidIsoDate } from "../dates";
 import { idPattern, type IdKind } from "./ids";
 import { CHANNELS, PLATFORMS, checkLink } from "./links";
+import { FootballDataSchema } from "../sport/football/model";
+import { SPORTS } from "../sport/types";
 
 /**
- * The season's record of sponsorship: who was promised what, what was made,
- * where it went live and who checked it. One Zod schema per record is the
- * single source for the TypeScript types, IndexedDB and the season file.
+ * The season: the club's teams and results, and its record of sponsorship
+ * (who was promised what, what was made, where it went live and who checked
+ * it). One Zod schema per record is the single source for the TypeScript
+ * types, IndexedDB and the season file.
  *
- * Stages (Promised, Planned, Posted, Proven) are never stored: they are
- * derived in lib/ledger/status.ts from these records.
+ * Nothing derived is stored: sponsorship stages (lib/ledger/status.ts) and
+ * season stats (lib/season/) are worked out from these records.
  */
 
 const id = (kind: IdKind) => z.string().regex(idPattern(kind), `Not a ${kind} id`);
@@ -17,14 +20,38 @@ const isoDate = z.string().refine(isValidIsoDate, "Not a real calendar date (YYY
 const isoDateTime = z.string().refine((s) => !Number.isNaN(Date.parse(s)) && /^\d{4}-\d{2}-\d{2}T/.test(s), "Not a timestamp");
 const text = (max: number) => z.string().trim().min(1).max(max);
 
+/** A junior team's consent, confirmed by a named person at the club. Without it, photos and individual stats stay hidden. */
+export const ConsentSchema = z.object({
+  photos: z.boolean(),
+  individualStats: z.boolean(),
+  by: text(80),
+  at: isoDateTime,
+});
+
 export const OrganisationSchema = z
   .object({
     id: id("organisation"),
     kind: z.enum(["league", "club", "team"]),
     name: text(120),
     parentId: id("organisation").nullable(),
+    /** Teams only: the sport this side plays. Set per team, never per match. */
+    sport: z.enum(SPORTS).nullable().default(null),
+    /** Teams only: a junior side. */
+    youth: z.boolean().default(false),
+    consent: ConsentSchema.nullable().default(null),
+    /** Teams only: the day of the week the weekly pack runs (0 Sunday … 6 Saturday). Null: the sport's default. */
+    weeklyDay: z.number().int().min(0).max(6).nullable().default(null),
+    /** Clubs only: this club is the customer, so its own marks may be used (rights rules). */
+    customer: z.boolean().default(false),
+    /** Other names the results use for this club or team ("Riverside" for Riverside Athletic). */
+    aliases: z.array(text(80)).max(10).default([]),
+    /** Teams only: an age group like "U10" for junior sides. FA rules stop U7–U11 results and tables being published. */
+    ageGroup: z.string().trim().regex(/^U\d{1,2}$/i, "Write an age group like U10").nullable().default(null),
+    /** Clubs only: colours for season graphics. Null: the house colours. */
+    colours: z.object({ primary: z.string().regex(/^#[0-9a-fA-F]{6}$/), accent: z.string().regex(/^#[0-9a-fA-F]{6}$/) }).nullable().default(null),
   })
-  .refine((o) => (o.kind === "league" ? o.parentId === null : o.parentId !== null), { message: "A league has no parent; a club belongs to a league and a team to a club.", path: ["parentId"] });
+  .refine((o) => (o.kind === "league" ? o.parentId === null : o.parentId !== null), { message: "A league has no parent; a club belongs to a league and a team to a club.", path: ["parentId"] })
+  .refine((o) => (o.kind === "team") === (o.sport !== null), { message: "Every team plays a sport; leagues and clubs don't have one.", path: ["sport"] });
 
 /** Logos are brand assets the club was given, so they are kept with the season (images only, 400 KB max). */
 export const LogoSchema = z.object({
@@ -69,13 +96,16 @@ export const DealSchema = z
     valuePence: z.number().int().nonnegative().nullable().default(null),
     /** The primary sponsor leads on graphics; others appear as partners. */
     primary: z.boolean().default(false),
+    /** Title, "powered by", associate or official partner (lib/sport/sponsorship.ts). Null: title if primary, else associate. */
+    tier: z.enum(["title", "powered_by", "associate", "official_partner"]).nullable().default(null),
     contract: ContractSchema.nullable().default(null),
     result: ResultSchema.nullable().default(null),
     createdAt: isoDateTime,
   })
   .refine((d) => d.termStart <= d.termEnd, { message: "The deal ends before it starts.", path: ["termEnd"] });
 
-export const ASSET_KINDS = ["feed", "story", "caption"] as const;
+/** Things the app makes: result graphics (feed, story), captions, player of the match cards and season cards. */
+export const ASSET_KINDS = ["feed", "story", "caption", "potm", "season"] as const;
 export type AssetKind = (typeof ASSET_KINDS)[number];
 
 export const DeliverableSchema = z
@@ -104,7 +134,7 @@ export const AssetSchema = z.object({
   kind: z.enum(ASSET_KINDS),
   /** SHA-256 of the exact bytes downloaded (PNG, or the text file). */
   contentHash: z.string().regex(/^[0-9a-f]{64}$/),
-  style: z.enum(["classic", "scoreline", "text"]),
+  style: z.enum(["classic", "scoreline", "text", "card"]),
   clubId: id("organisation"),
   matchDate: isoDate,
   /** e.g. "Riverside Athletic 2–1 Harbourside Rovers" */
@@ -142,6 +172,84 @@ export const EvidenceSchema = z
   })
   .refine((e) => { const c = checkLink(e.url); return c.ok && c.platform === e.platform; }, { message: "The platform doesn't match the link.", path: ["platform"] });
 
+/* ---------------- Results ---------------- */
+
+export const FootballPointsSchema = z.object({
+  win: z.number().int().min(0).max(10),
+  draw: z.number().int().min(0).max(10),
+  loss: z.number().int().min(0).max(10),
+});
+
+/** A league, cup or friendlies. Points rules are set per competition. */
+export const CompetitionSchema = z.discriminatedUnion("sport", [
+  z.object({
+    id: id("competition"),
+    sport: z.literal("football"),
+    name: text(120),
+    kind: z.enum(["league", "cup", "friendly"]),
+    /** "2026/27" for football, "2026" for cricket. */
+    season: text(20),
+    /** The league organisation it belongs to, if any. */
+    leagueId: id("organisation").nullable().default(null),
+    points: FootballPointsSchema,
+    /** A junior competition: FA youth rules separate teams level on points by a deciding match, not goal difference. */
+    youth: z.boolean().default(false),
+    /** Every team in it, as named in the results. */
+    teams: z.array(text(80)).max(60).default([]),
+    /** Someone confirmed these are every result in the competition (a league secretary's file). Only then is a table worked out. */
+    complete: z.object({ by: text(80), at: isoDateTime }).nullable().default(null),
+  }),
+]);
+
+export const SourceSchema = z.object({
+  kind: z.enum(["sentence", "paste", "csv", "form", "play-cricket", "example"]),
+  /** What it was read from: the line of text, the CSV row, or the provider's match id. */
+  ref: z.string().max(2000),
+  importedAt: isoDateTime,
+});
+
+/** Something the reader couldn't be sure of ("check") or couldn't find ("missing"). Shown at the review step. */
+export const FlagSchema = z.object({
+  field: z.string().max(60),
+  level: z.enum(["check", "missing"]),
+  message: text(300),
+});
+
+const MatchBase = z.object({
+  id: id("match"),
+  /** Our team; null for a match between two other clubs (a league secretary's file). */
+  teamId: id("organisation").nullable(),
+  competitionId: id("competition").nullable().default(null),
+  date: isoDate,
+  home: text(80),
+  away: text(80),
+  /** Which side we were; null when it's two other clubs. */
+  ourSide: z.enum(["home", "away"]).nullable(),
+  venue: z.string().trim().max(120).default(""),
+  playerOfMatch: z.string().trim().max(80).nullable().default(null),
+  source: SourceSchema,
+  flags: z.array(FlagSchema).max(40).default([]),
+  /** The review step: a named person confirmed this result. Only reviewed results count or appear in a pack. */
+  reviewed: z.object({ by: text(80), at: isoDateTime }).nullable().default(null),
+  createdAt: isoDateTime,
+});
+
+export const MatchSchema = z
+  .discriminatedUnion("sport", [MatchBase.extend({ sport: z.literal("football"), football: FootballDataSchema })])
+  .refine((m) => (m.teamId === null) === (m.ourSide === null), { message: "Our side is set exactly when the match is one of our team's.", path: ["ourSide"] });
+
+/** Optional facts about a player the results can't know, entered by the club. */
+export const PlayerSchema = z.object({
+  id: id("player"),
+  teamId: id("organisation"),
+  name: text(80),
+  aliases: z.array(text(80)).max(10).default([]),
+  /** Goals for the club before the first match recorded here, if the club knows. Unknown: no "first goal for the club" milestone. */
+  goalsBefore: z.number().int().min(0).max(2000).nullable().default(null),
+  /** An id at a results provider (Play-Cricket's player id), if the results came from there. */
+  externalId: z.string().max(40).nullable().default(null),
+});
+
 export const SettingsSchema = z.object({
   /** The person confirming links on this device. */
   reviewerName: z.string().trim().max(80).default(""),
@@ -149,9 +257,11 @@ export const SettingsSchema = z.object({
   clubId: id("organisation").nullable().default(null),
   /** True when the season is the built-in fictional demo. */
   demo: z.boolean().default(false),
+  /** The team the Season area is showing. */
+  teamId: id("organisation").nullable().default(null),
 });
 
-export const LEDGER_VERSION = 1;
+export const LEDGER_VERSION = 2;
 
 export const LedgerSchema = z.object({
   version: z.literal(LEDGER_VERSION),
@@ -162,6 +272,9 @@ export const LedgerSchema = z.object({
   assets: z.array(AssetSchema),
   placements: z.array(PlacementSchema),
   evidence: z.array(EvidenceSchema),
+  competitions: z.array(CompetitionSchema),
+  matches: z.array(MatchSchema),
+  players: z.array(PlayerSchema),
   settings: SettingsSchema,
 });
 
@@ -173,11 +286,17 @@ export type Asset = z.infer<typeof AssetSchema>;
 export type Placement = z.infer<typeof PlacementSchema>;
 export type Evidence = z.infer<typeof EvidenceSchema>;
 export type Review = z.infer<typeof ReviewSchema>;
+export type Competition = z.infer<typeof CompetitionSchema>;
+export type Match = z.infer<typeof MatchSchema>;
+export type FootballMatch = Extract<Match, { sport: "football" }>;
+export type Player = z.infer<typeof PlayerSchema>;
+export type Flag = z.infer<typeof FlagSchema>;
+export type MatchSource = z.infer<typeof SourceSchema>;
 export type Ledger = z.infer<typeof LedgerSchema>;
 export type LedgerInput = z.input<typeof LedgerSchema>;
 
 export function emptyLedger(): Ledger {
-  return { version: LEDGER_VERSION, organisations: [], sponsors: [], deals: [], deliverables: [], assets: [], placements: [], evidence: [], settings: { reviewerName: "", clubId: null, demo: false } };
+  return { version: LEDGER_VERSION, organisations: [], sponsors: [], deals: [], deliverables: [], assets: [], placements: [], evidence: [], competitions: [], matches: [], players: [], settings: { reviewerName: "", clubId: null, demo: false, teamId: null } };
 }
 
 /**
@@ -193,7 +312,7 @@ export function integrityProblems(l: Ledger): string[] {
   const deliverables = ids(l.deliverables);
   const assets = ids(l.assets);
   const placements = ids(l.placements);
-  const all = [...l.organisations, ...l.sponsors, ...l.deals, ...l.deliverables, ...l.assets, ...l.placements, ...l.evidence];
+  const all = [...l.organisations, ...l.sponsors, ...l.deals, ...l.deliverables, ...l.assets, ...l.placements, ...l.evidence, ...l.competitions, ...l.matches, ...l.players];
   if (new Set(all.map((x) => x.id)).size !== all.length) problems.push("Two records share an id.");
   const byId = new Map(l.organisations.map((o) => [o.id, o]));
   for (const o of l.organisations) {
@@ -217,5 +336,15 @@ export function integrityProblems(l: Ledger): string[] {
     if (p.assetId && !assets.has(p.assetId)) problems.push("A post points at a graphic that isn't in the season.");
   }
   for (const e of l.evidence) if (!placements.has(e.placementId)) problems.push("A live link belongs to a post that isn't in the season.");
+  const competitions = ids(l.competitions);
+  for (const c of l.competitions) if (c.leagueId && byId.get(c.leagueId)?.kind !== "league") problems.push(`${c.name} belongs to a league that isn't in the season.`);
+  for (const m of l.matches) {
+    const team = m.teamId ? byId.get(m.teamId) : null;
+    if (m.teamId && team?.kind !== "team") problems.push(`A result on ${m.date} belongs to a team that isn't in the season.`);
+    else if (team && team.sport !== m.sport) problems.push(`A ${m.sport} result on ${m.date} is filed under ${team.name}, which plays ${team.sport}.`);
+    if (m.competitionId && !competitions.has(m.competitionId)) problems.push(`A result on ${m.date} is in a competition that isn't in the season.`);
+  }
+  for (const p of l.players) if (byId.get(p.teamId)?.kind !== "team") problems.push(`${p.name} belongs to a team that isn't in the season.`);
+  if (l.settings.teamId && byId.get(l.settings.teamId)?.kind !== "team") problems.push("The team being shown isn't in the season.");
   return problems;
 }

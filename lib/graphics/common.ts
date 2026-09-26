@@ -47,6 +47,12 @@ export interface GraphicSpec {
    * logos), per graphic. Omitted or empty: the strip is exactly the text line.
    */
   sponsors?: { feed?: SponsorMarks | null; story?: SponsorMarks | null } | null;
+  /**
+   * Pack exports only (lib/season/pack.ts): leave out the next game (a
+   * catch-up can't know it), skip empty notes, and burn in a tag such as
+   * SEASON CATCH-UP · POSTED NOW. Omitted: the graphic draws as always.
+   */
+  pack?: { omitNext: boolean; tag: string | null } | null;
 }
 
 /**
@@ -68,7 +74,7 @@ export function layer(ctx: Ctx, build: BuildProgress | null | undefined, key: Bu
 }
 
 /** Report a build piece, clamped to the canvas. A no-op unless a collector is present. */
-export function piece(spec: GraphicSpec, p: AnimPiece, W: number, H: number) {
+export function piece(spec: Pick<GraphicSpec, "pieces">, p: AnimPiece, W: number, H: number) {
   if (!spec.pieces) return;
   const x = Math.max(0, Math.floor(p.x));
   const y = Math.max(0, Math.floor(p.y));
@@ -197,6 +203,21 @@ export function fictionalTag(ctx: Ctx, theme: Theme, cx: number, y: number) {
   roundRect(ctx, cx - w / 2, y, w, 40, 4);
   ctx.fill();
   ctx.fillStyle = theme.navy;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(label, cx, y + 21);
+  ctx.restore();
+}
+
+/** A second tag above the strip for pack exports ("SEASON CATCH-UP · POSTED NOW"), styled like the fictional tag. */
+export function packTag(ctx: Ctx, theme: Theme, label: string, cx: number, y: number) {
+  ctx.save();
+  ctx.font = `700 22px "Instrument Sans", Arial, sans-serif`;
+  const w = ctx.measureText(label).width + 40;
+  ctx.fillStyle = theme.accentOnPrimary;
+  roundRect(ctx, cx - w / 2, y, w, 40, 4);
+  ctx.fill();
+  ctx.fillStyle = inkOn(theme.accentOnPrimary);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(label, cx, y + 21);

@@ -1,3 +1,4 @@
+import { upgradeLedger } from "./migrate";
 import { LEDGER_VERSION, LedgerSchema, integrityProblems, type Ledger } from "./schema";
 
 /**
@@ -29,12 +30,6 @@ export function seasonFileName(ledger: Ledger, date: string): string {
   return `${club.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "season"}-season-${date}.json`;
 }
 
-/**
- * Upgrades older files, one version at a time. There is only version 1 so
- * far; each future version adds one step here and a test with a real file.
- */
-const MIGRATIONS: Record<number, (ledger: unknown) => unknown> = {};
-
 export type ImportResult = { ok: true; ledger: Ledger; exportedAt: string } | { ok: false; problems: string[] };
 
 export function importSeason(text: string): ImportResult {
@@ -51,12 +46,9 @@ export function importSeason(text: string): ImportResult {
   const file = raw as { version?: unknown; exportedAt?: unknown; ledger?: unknown };
   if (typeof file.version !== "number" || !Number.isInteger(file.version) || file.version < 1) return { ok: false, problems: ["The season file has no version, so it can't be read safely."] };
   if (file.version > LEDGER_VERSION) return { ok: false, problems: [`This season file was made by a newer version of Matchday Studio (version ${file.version}). Update the app, then import it.`] };
-  let ledger = file.ledger;
-  for (let v = file.version; v < LEDGER_VERSION; v++) {
-    const step = MIGRATIONS[v];
-    if (!step) return { ok: false, problems: [`There is no upgrade from season file version ${v}.`] };
-    ledger = step(ledger);
-  }
+  const upgraded = upgradeLedger(file.ledger, file.version);
+  if (!upgraded.ok) return { ok: false, problems: [upgraded.problem] };
+  const ledger = upgraded.ledger;
   const parsed = LedgerSchema.safeParse(ledger);
   if (!parsed.success) {
     return { ok: false, problems: parsed.error.issues.slice(0, 8).map((i) => `${i.path.join(" › ") || "file"}: ${i.message}`) };

@@ -6,7 +6,7 @@ A local Next.js app that turns a **checked match brief** into an **editable publ
 
 The screen shows one next step at a time (Make my post → Next: write the post → Write the post → Download). See [DESIGN.md](DESIGN.md) for the visual system.
 
-**Sponsors** (the second area, header link) turns the posts into a season-long record for each sponsor: **contract → content → proof → renewal**. See [Sponsors](#sponsors-contract--content--proof--renewal) below and [PLAN.md](PLAN.md).
+**Season** (the second area, header link) holds each team's results, season stats and milestones, its sponsors (**contract → content → proof → renewal**), and **the pack**: a ZIP of every result graphic the club never posted, player of the match and season cards, captions, what sponsors received, and a one-page summary for the committee. See [Season](#season-results-stats-and-the-pack) and [Sponsors](#sponsors-contract--content--proof--renewal) below.
 
 **Outputs**
 
@@ -138,6 +138,31 @@ The browser validates the result against the same `PackCopySchema` and runs the 
 
 Nothing is shown while the text is fine. Editing in a number, a quotation or a statistics word that isn't in the match details shows "Check these before posting" with the specific problems; **Undo my edits** restores the checked version. The downloaded text file records whether it was edited and what the checks found.
 
+## Season: results, stats and the pack
+
+The Season area has three sections: **Results**, **Sponsors** and **Pack**. Each team plays one sport, set when the team is added (a club can have a football side and a cricket XI); nothing asks for a sport per match, and the Matchday screens are unchanged apart from the header link now saying "Season".
+
+**Results in** (never fetched or scraped: England has no official grassroots results feed, FA Full-Time has no API and its terms forbid scraping):
+- **Paste your season so far**: one result per line, as copied from the club's own results page, a spreadsheet or WhatsApp ("Sat 8 Aug: Riverside Athletic 2-0 Westmoor Wanderers (Okafor, Elsworth pen)", "Castleview 2 Riverside Athletic 1", "12 Sep Oakfield Town v Riverside Athletic - postponed", "[19/09/2026, 17:12] Sam: FT Riverside 3-3 Kingsbridge! Goals Okafor 2 (1 pen), Lee"). Headings are skipped; anything else unreadable is listed, never guessed.
+- **One result**: the Matchday one-sentence reader (unchanged), plus postponed/abandoned/walkover and penalties/assists.
+- **A league secretary's CSV** ([template](lib/sport/football/csv.ts), downloadable in the app): every club's results at once. Only with someone confirming "this file has every result in the competition" can a league table be worked out.
+
+Everything goes through the same **review step**: each result as read, what the reader was unsure of ("check") or couldn't find ("missing"), and a named person confirming. Missing things must be fixed or left out. Results already in the season are shown and skipped.
+
+**Football result types**: played (win/draw/loss), abandoned (a score at the time is kept for the record but counts for nothing), postponed, awarded/walkover. Scorers with own goals (credited to the team, never a player) and penalties; assists if given.
+
+**Season memory** (deterministic, from confirmed results only): W/D/L, goals for and against, clean sheets, form (last five), streaks (longest unbeaten, longest winning, current), top scorers, assists, and milestones: hat-tricks, 10th/20th/… goal of the season, and first goal for the club (only when the club ticks "new this season"; the results alone can't know). **League tables** only from complete results (never one club's partial data), with the FA Standard Code of Rules: 3/1/0 points (Rule 22(A)), ties broken by goal difference, goals scored, then wins (anything still level is marked for the league), and walkovers giving points "without the awarding of goals" (Rule 20(E)). Youth competitions use no goal difference.
+
+**The pack** (one button, any date range): "Catch up this season so far" for a season in progress, "Rebuild a finished season" for one that's over, and a weekly pack for the last seven days on the team's chosen day (Monday by default; football runs August–May). The ZIP holds `results/` (every result graphic not already posted, feed and story, Scoreline or Classic), `players/` (player of the match cards, `stats.csv`), `season/` (season in numbers, top scorer, milestones), `sponsors/` (each sponsor's report and a list of pack graphics carrying them), `captions.csv`, a one-page `summary.html` for the committee (record, leaders, milestones, per sponsor what they received or would have received, results, a league table only if complete) and `README.txt`. A result more than a week old is a catch-up: "SEASON CATCH-UP · POSTED NOW" on the graphic, "posted now" in the captions. Pack graphics are recorded against the sponsor promises they carry, like any download.
+
+**Sponsorship tiers**: title, "powered by", associate and official partner, each with a placement per kind of graphic ([lib/sport/sponsorship.ts](lib/sport/sponsorship.ts)), plus football inventory suggestions (pitchside boards, shirt sleeve, player-of-the-match sponsor).
+
+**Rules the engine obeys** ([lib/sport/rights](lib/sport/rights)): graphics from data only (a test draws every pack graphic and checks each number on it traces to a confirmed result); no broadcast footage; league and governing-body marks only with written permission; a club's own marks only when it's the customer; Formula 1 marks (including "Grand Prix") and WWE names and marks hard-blocked from every template, graphic, caption and pack. **Junior teams**: no player names, photos or individual stats until the club confirms consent; for FA U7–U11 no results, scores or tables are published at all (FA Youth Standard Code of Rules, Rule 21(D)).
+
+**Words**: every caption, graphic label, milestone and summary line comes from a locale catalog ([lib/i18n](lib/i18n)), en-GB only for now; a test renders everything with a pseudo-locale to prove nothing bypasses it. (The original Matchday renderers' labels, like FULL TIME, are still in code.)
+
+**Example**: "Load the example season" (Season › Results, empty device) adds Riverside Athletic's 2026/27 league season so far: six matches, one postponed, one with an own goal, a hat-trick and a first goal for the club, pasted through the real reader and confirmed.
+
 ## Sponsors: contract → content → proof → renewal
 
 Two areas share one page: **Matchday** (unchanged, plus one prompt) and **Sponsors**. Switching keeps the match you're working on.
@@ -208,7 +233,8 @@ components/
   GraphicCanvas.tsx      Real canvas at export size, reports regions + font state, plays the build animation
   StartScreen.tsx        Your club, What happened?, Make my post, live example graphic
   SeasonProvider.tsx     The season in IndexedDB, saved in order, kept in step across tabs
-  sponsors/              Sponsors area: home and work lists, Add a deal, confirm promises, deal, report
+  sponsors/              Sponsors section: home and work lists, Add a deal, confirm promises, deal, report
+  season/                Season area: results (add, review), team settings, the pack and its runner
 lib/
   schemas.ts             Zod schemas for brief and pack
   checks.ts              Pre-generation contradiction / injection checks
@@ -222,7 +248,10 @@ lib/
   contract/              Contract reading: suggestions, clause refs, quote location; Club Desk ports; model adapter
   proof/                 Sponsor Proof ports (calculation, dates, sums, review, report, narrative, AI adapter)
   sponsors/              Report and renewal pack, work lists, sponsors on graphics, formatting
-  demo/                  The fictional example season and contract
+  demo/                  The fictional example season: sponsors, contract, football results
+  sport/                 Sports as adapters (types, registry, football), calendar, sponsorship tiers, rights rulebook
+  season/                Drafts and readers' shared parts, review actions, the pack planner, summary page, ZIP writer
+  i18n/                  Locale catalog for every generated word
 tests/                   vitest suite
 ```
 

@@ -27,7 +27,7 @@ interface Line extends PromiseDraft {
 
 /** Channels a download can count towards; the rest are logged by hand. */
 const COUNTED: Channel[] = ["instagram", "facebook", "x", "tiktok", "youtube", "matchday_graphics"];
-const KIND_NAMES: Record<AssetKind, string> = { feed: "Square graphics", story: "Story graphics", caption: "Captions" };
+const KIND_NAMES: Record<AssetKind, string> = { feed: "Square graphics", story: "Story graphics", caption: "Captions", potm: "Player of the match cards", season: "Season cards" };
 const DEFAULT_COUNTS: Partial<Record<Channel, AssetKind[]>> = { matchday_graphics: ["feed", "story"] };
 
 let keySeq = 0;

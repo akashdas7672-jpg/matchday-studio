@@ -1,7 +1,8 @@
 import { newId, type RandomBytes } from "./ids";
 import { CHANNEL_NAMES, checkLink, platformFits, PLATFORM_NAMES } from "./links";
 import type { Asset, AssetKind, Deal, Deliverable, Evidence, Ledger, Placement } from "./schema";
-import { LogoSchema, ResultSchema } from "./schema";
+import { DealSchema, LogoSchema, OrganisationSchema, ResultSchema, type Organisation } from "./schema";
+import type { z } from "zod";
 import { deliverablesFor, placementState } from "./status";
 
 /**
@@ -24,11 +25,13 @@ export type Result<T> = { ok: true; ledger: Ledger; value: T } | { ok: false; er
 
 /* ---------------- Deals and promises ---------------- */
 
-export function addDeal(l: Ledger, deal: Omit<Deal, "id" | "createdAt">, clock: Clock = systemClock): Result<Deal> {
+export type NewDealRecord = Omit<z.input<typeof DealSchema>, "id" | "createdAt">;
+
+export function addDeal(l: Ledger, deal: NewDealRecord, clock: Clock = systemClock): Result<Deal> {
   if (!l.sponsors.some((s) => s.id === deal.sponsorId)) return { ok: false, error: "Add the sponsor first." };
   const org = l.organisations.find((o) => o.id === deal.orgId);
   if (!org || org.kind === "team") return { ok: false, error: "A deal belongs to a club or a whole league." };
-  const created: Deal = { ...deal, id: idAt("deal", clock), createdAt: clock.now() };
+  const created: Deal = { ...deal, valuePence: deal.valuePence ?? null, primary: deal.primary ?? false, tier: deal.tier ?? null, contract: deal.contract ?? null, result: deal.result ?? null, id: idAt("deal", clock), createdAt: clock.now() };
   return { ok: true, ledger: { ...l, deals: [...l.deals, created] }, value: created };
 }
 
@@ -144,11 +147,16 @@ export function setReviewer(l: Ledger, name: string): Ledger {
 
 /* ---------------- Organisations and sponsors ---------------- */
 
-export function addOrganisation(l: Ledger, org: Omit<Ledger["organisations"][number], "id">, clock: Clock = systemClock): Result<Ledger["organisations"][number]> {
+export type NewOrganisation = Omit<z.input<typeof OrganisationSchema>, "id">;
+
+export function addOrganisation(l: Ledger, org: NewOrganisation, clock: Clock = systemClock): Result<Organisation> {
   const parent = org.parentId ? l.organisations.find((o) => o.id === org.parentId) : null;
   const fits = org.kind === "league" ? org.parentId === null : (org.kind === "club" && parent?.kind === "league") || (org.kind === "team" && parent?.kind === "club");
   if (!fits) return { ok: false, error: "A club belongs to a league, and a team to a club." };
-  const created = { ...org, id: idAt("organisation", clock) };
+  // A team without a sport is a football side: every team was, before sports were set per team.
+  const parsed = OrganisationSchema.safeParse({ ...org, sport: org.kind === "team" ? (org.sport ?? "football") : null, id: idAt("organisation", clock) });
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "That organisation can't be added." };
+  const created = parsed.data;
   return { ok: true, ledger: { ...l, organisations: [...l.organisations, created] }, value: created };
 }
 

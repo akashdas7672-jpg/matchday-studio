@@ -4,7 +4,9 @@ import { sha256Hex } from "../ledger/hash";
 import { seededRandom } from "../ledger/ids";
 import { emptyLedger, type Ledger } from "../ledger/schema";
 import { sponsorsFor } from "../ledger/status";
+import { selectTeam } from "../season/actions";
 import { DEMO_CONTRACT, DEMO_CONTRACT_NAME, DEMO_LEAGUE_TERMS, DEMO_LEAGUE_TERMS_NAME } from "./contract";
+import { addDemoFootball } from "./football";
 import { MILLBROOK_MARK_PNG } from "./millbrookMark";
 
 /**
@@ -87,13 +89,14 @@ function seasonClock(): Clock & { at: (iso: string) => void } {
 
 export async function buildDemoSeason(): Promise<Ledger> {
   const clock = seasonClock();
-  let l: Ledger = { ...emptyLedger(), settings: { reviewerName: DEMO_REVIEWER, clubId: null, demo: true } };
+  let l: Ledger = { ...emptyLedger(), settings: { reviewerName: DEMO_REVIEWER, clubId: null, demo: true, teamId: null } };
 
   clock.at("2026-06-20T10:00:00.000Z");
   const club = must(setUpClub(l, CLUB, "Riverside & District League", clock));
   l = club.ledger;
   for (const name of ["Harbourside Rovers", "Oakfield Town"]) l = must(addOrganisation(l, { kind: "club", name, parentId: club.value.leagueId }, clock)).ledger;
-  l = must(addOrganisation(l, { kind: "team", name: "First Team", parentId: club.value.clubId }, clock)).ledger;
+  const team = must(addOrganisation(l, { kind: "team", name: "First Team", parentId: club.value.clubId, sport: "football" }, clock));
+  l = team.ledger;
 
   // Bramley's Bakery: the club's main sponsor, with a written contract.
   clock.at("2026-06-28T18:00:00.000Z");
@@ -151,5 +154,10 @@ export async function buildDemoSeason(): Promise<Ledger> {
   }
 
   l = setResult(l, bramleys.value.id, { label: "Discount code RIVERSIDE10 redemptions", value: 37, unit: "redemptions", source: "Bramley's Bakery till report, emailed by Tom Bramley", recordedAt: "2026-09-01" });
+
+  // The league results so far, pasted in by the club's admin and confirmed.
+  clock.at("2026-09-20T10:00:00.000Z");
+  l = addDemoFootball(l, { clubId: club.value.clubId, teamId: team.value.id, leagueId: club.value.leagueId }, DEMO_REVIEWER, clock);
+  l = selectTeam(l, team.value.id);
   return l;
 }

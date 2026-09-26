@@ -17,7 +17,7 @@ export interface MatchLine {
   opponentScore: number;
 }
 
-export type Area = "matchday" | "sponsors";
+export type Area = "matchday" | "season";
 
 interface Props {
   /** The current match, shown as a scoreboard; null on the start screen. */
@@ -31,14 +31,14 @@ interface Props {
 }
 
 export default function Toolbar({ match, fictional, primary, onStartOver, area, onArea }: Props) {
-  const other: Area = area === "matchday" ? "sponsors" : "matchday";
+  const other: Area = area === "matchday" ? "season" : "matchday";
   return (
-    <header className={`toolbar ${match || area === "sponsors" ? "" : "toolbar--start"}`}>
+    <header className={`toolbar ${match || area === "season" ? "" : "toolbar--start"}`}>
       <div className="wordmark">
         <span className="wordmark__stripe" aria-hidden="true" />
         Matchday Studio
       </div>
-      {area === "sponsors" && <div className="toolbar__area display">Sponsors</div>}
+      {area === "season" && <div className="toolbar__area display">Season</div>}
       {area === "matchday" && match && (
         <div className="scoreboard" aria-label={`${match.club} ${match.clubScore}–${match.opponentScore} ${match.opponent}`}>
           <span className="scoreboard__team">{match.club}</span>
@@ -53,14 +53,14 @@ export default function Toolbar({ match, fictional, primary, onStartOver, area, 
       <div className="toolbar__actions">
         <a
           className="arealink"
-          href={other === "sponsors" ? "?area=sponsors" : "?"}
+          href={other === "season" ? "?area=season" : "?"}
           onClick={(e) => {
             if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
             e.preventDefault();
             onArea(other);
           }}
         >
-          {other === "sponsors" ? "Sponsors" : "Matchday"}
+          {other === "season" ? "Season" : "Matchday"}
         </a>
         {area === "matchday" && match && <StartOver className="toolbar__desktop-only" onConfirm={onStartOver} />}
         {area === "matchday" && primary && (

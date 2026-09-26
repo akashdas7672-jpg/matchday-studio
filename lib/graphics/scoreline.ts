@@ -9,6 +9,7 @@ import {
   drawCover,
   drawTracked,
   fictionalTag,
+  packTag,
   hexWithAlpha,
   layer,
   piece,
@@ -254,17 +255,23 @@ export function drawScorelineResult(ctx: CanvasRenderingContext2D, spec: Graphic
   // First moment (after "Make my post" this is the scorers line).
   const momentTop = 830;
   const onItem = spec.pieces ? (r: PieceRect) => piece(spec, { layer: "scorers", kind: "slide", ...r }, W, RESULT_H) : undefined;
-  layer(ctx, spec.build, "scorers", () => drawMoment(ctx, t, brief.notes[0], margin + 28, momentTop, contentW - 28, 2, [32, 22], undefined, onItem));
-  regions.push({ field: "notes.0", label: "Edit note 1", x: margin, y: momentTop - 8, w: contentW, h: 100 });
+  // A pack export has no moment when there's nothing to say (a junior team, or no scorers given), and no next game.
+  if (!spec.pack || brief.notes[0].trim()) {
+    layer(ctx, spec.build, "scorers", () => drawMoment(ctx, t, brief.notes[0], margin + 28, momentTop, contentW - 28, 2, [32, 22], undefined, onItem));
+    regions.push({ field: "notes.0", label: "Edit note 1", x: margin, y: momentTop - 8, w: contentW, h: 100 });
+  }
 
   const nextTop = 960;
-  layer(ctx, spec.build, "next", () => drawNext(ctx, spec, t, margin, nextTop, 128));
-  regions.push({ field: "nextFixture.opponent", label: "Edit next fixture", x: margin, y: nextTop, w: contentW, h: 128 });
-  piece(spec, { layer: "next", kind: "wipe", x: margin, y: nextTop, w: contentW, h: 128 }, W, RESULT_H);
+  if (!spec.pack?.omitNext) {
+    layer(ctx, spec.build, "next", () => drawNext(ctx, spec, t, margin, nextTop, 128));
+    regions.push({ field: "nextFixture.opponent", label: "Edit next fixture", x: margin, y: nextTop, w: contentW, h: 128 });
+    piece(spec, { layer: "next", kind: "wipe", x: margin, y: nextTop, w: contentW, h: 128 }, W, RESULT_H);
+  }
 
   drawSponsorStrip(ctx, t, brief, stripY, stripH, margin, true, spec.sponsors?.feed);
   regions.push({ field: "sponsorWording", label: "Edit sponsor", x: 0, y: stripY, w: W, h: stripH });
   if (spec.fictional) fictionalTag(ctx, t, W / 2, stripY - 64);
+  if (spec.pack?.tag) packTag(ctx, t, spec.pack.tag, W / 2, stripY - 64 - (spec.fictional ? 52 : 0));
   ctx.restore();
   return regions;
 }
@@ -291,30 +298,35 @@ export function drawScorelineStory(ctx: CanvasRenderingContext2D, spec: GraphicS
   drawRows(ctx, spec, t, STORY_H, { top: 540, rowH: 224, gap: 16, margin }, regions);
 
   // All three moments, numbered. Heights are measured first so a hidden layer never shifts the rest.
+  // A pack export skips empty moments.
+  const notes = spec.pack ? brief.notes.filter((n) => n.trim()) : brief.notes;
   const x = margin + 56;
   const maxWidth = contentW - 56;
   let y = 1060;
-  const tops = brief.notes.map((note) => {
+  const tops = notes.map((note) => {
     const top = y;
     y += momentHeight(ctx, note, maxWidth, 2, [34, 22]) + 22;
     return top;
   });
   layer(ctx, spec.build, "scorers", () => {
-    brief.notes.forEach((note, i) => drawMoment(ctx, t, note, x, tops[i], maxWidth, 2, [34, 22], String(i + 1)));
+    notes.forEach((note, i) => drawMoment(ctx, t, note, x, tops[i], maxWidth, 2, [34, 22], String(i + 1)));
   });
-  brief.notes.forEach((_, i) => regions.push({ field: `notes.${i}`, label: `Edit note ${i + 1}`, x: margin, y: tops[i] - 6, w: contentW, h: (tops[i + 1] ?? y) - tops[i] }));
-  brief.notes.forEach((_, i) => piece(spec, { layer: "scorers", kind: "slide", x: x - 62, y: tops[i] - 6, w: W - margin - x + 70, h: (tops[i + 1] ?? y) - tops[i] - 22 + 16 }, W, STORY_H));
+  notes.forEach((_, i) => regions.push({ field: `notes.${i}`, label: `Edit note ${i + 1}`, x: margin, y: tops[i] - 6, w: contentW, h: (tops[i + 1] ?? y) - tops[i] }));
+  notes.forEach((_, i) => piece(spec, { layer: "scorers", kind: "slide", x: x - 62, y: tops[i] - 6, w: W - margin - x + 70, h: (tops[i + 1] ?? y) - tops[i] - 22 + 16 }, W, STORY_H));
 
   const nextTop = Math.max(y + 8, 1380);
-  layer(ctx, spec.build, "next", () => drawNext(ctx, spec, t, margin, nextTop, 124));
-  regions.push({ field: "nextFixture.opponent", label: "Edit next fixture", x: margin, y: nextTop, w: contentW, h: 124 });
-  piece(spec, { layer: "next", kind: "wipe", x: margin, y: nextTop, w: contentW, h: 124 }, W, STORY_H);
+  if (!spec.pack?.omitNext) {
+    layer(ctx, spec.build, "next", () => drawNext(ctx, spec, t, margin, nextTop, 124));
+    regions.push({ field: "nextFixture.opponent", label: "Edit next fixture", x: margin, y: nextTop, w: contentW, h: 124 });
+    piece(spec, { layer: "next", kind: "wipe", x: margin, y: nextTop, w: contentW, h: 124 }, W, STORY_H);
+  }
 
   const stripH = 80;
   const stripY = 1540;
   drawSponsorStrip(ctx, t, brief, stripY, stripH, margin, false, spec.sponsors?.story);
   regions.push({ field: "sponsorWording", label: "Edit sponsor", x: 0, y: stripY, w: W, h: stripH });
   if (spec.fictional) fictionalTag(ctx, t, W / 2, stripY + stripH + 40);
+  if (spec.pack?.tag) packTag(ctx, t, spec.pack.tag, W / 2, stripY + stripH + 40 + (spec.fictional ? 52 : 0));
   ctx.restore();
   return regions;
 }

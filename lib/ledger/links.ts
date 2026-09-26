@@ -20,7 +20,7 @@ export const PLATFORM_NAMES: Record<Platform, string> = {
 };
 
 /** Where a promise is delivered. Social channels need a post on that platform; the rest accept any post that shows it. */
-export const CHANNELS = ["instagram", "facebook", "x", "tiktok", "youtube", "website", "matchday_graphics", "led_board", "programme", "kit", "newsletter", "other"] as const;
+export const CHANNELS = ["instagram", "facebook", "x", "tiktok", "youtube", "website", "matchday_graphics", "led_board", "programme", "kit", "newsletter", "pitchside_board", "shirt_sleeve", "player_of_match", "other"] as const;
 export type Channel = (typeof CHANNELS)[number];
 
 export const CHANNEL_NAMES: Record<Channel, string> = {
@@ -35,6 +35,9 @@ export const CHANNEL_NAMES: Record<Channel, string> = {
   programme: "Matchday programme",
   kit: "Kit",
   newsletter: "Newsletter",
+  pitchside_board: "Pitchside board",
+  shirt_sleeve: "Shirt sleeve",
+  player_of_match: "Player of the match",
   other: "Other",
 };
 

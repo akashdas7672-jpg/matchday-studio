@@ -986,6 +986,305 @@ p {
   background: #f1f4f2;
 }
 
+/* ---------- Season area: results, sponsors, pack ---------- */
+.season__bar {
+  width: min(1040px, 100%);
+  margin: 0 auto 28px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line-strong);
+}
+.season__tabs {
+  display: flex;
+  gap: 4px;
+}
+.season__tab {
+  appearance: none;
+  background: none;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  color: var(--text-2);
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  padding: 10px 14px 9px;
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+.season__tab:hover {
+  color: var(--text);
+}
+.season__tab[aria-current="page"] {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+.season__team {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-2);
+  padding-bottom: 8px;
+}
+.season__team select,
+.review__fix input,
+.review__fix select {
+  min-height: 36px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-control);
+  padding: 4px 10px;
+  background: var(--field-bg);
+  color: var(--text);
+}
+.season-home__team {
+  color: var(--text-2);
+}
+.season-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  color: var(--text-2);
+  font-size: 13px;
+  border-top: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--line);
+  padding: 12px 0;
+}
+.season-numbers span {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.season-numbers b {
+  font-size: 40px;
+  font-weight: 900;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.season-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.season-form > span {
+  margin-right: 6px;
+}
+.form-chip {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-control);
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 900;
+  background: var(--surface-3);
+  color: var(--text);
+}
+.form-chip--win {
+  background: var(--ok);
+  color: var(--accent-ink);
+}
+.form-chip--loss {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.season-memory {
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-panel);
+}
+.season-leader {
+  margin: 0;
+}
+.season-leader .display {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text-2);
+  margin-right: 6px;
+}
+.season-milestones {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--text);
+  font-size: 14px;
+}
+.season-empty {
+  padding: 20px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-panel);
+}
+.season-new {
+  margin: 0;
+  font-size: 13px;
+}
+.season-settings {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.season-settings summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--text-2);
+}
+.season-settings__body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 20px;
+  padding-top: 14px;
+  max-width: 760px;
+}
+.season-consent {
+  grid-column: 1 / -1;
+  border: 1px solid var(--line);
+  border-radius: var(--r-panel);
+  padding: 12px 14px;
+  margin: 0 0 14px;
+}
+.season-consent legend {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+  padding: 0 4px;
+}
+.season-sources {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.season-source {
+  display: flex;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-panel);
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-out);
+}
+.season-source--on {
+  border-color: var(--accent);
+}
+.season-source input {
+  accent-color: var(--accent);
+  margin-top: 3px;
+}
+.season-source .hint {
+  display: block;
+  color: var(--text-2);
+  font-size: 12px;
+  margin-top: 4px;
+}
+.season-file {
+  justify-self: start;
+  margin-top: 8px;
+  cursor: pointer;
+}
+.season-file:focus-within {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.season-comp {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.review {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.review__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-panel);
+}
+.review__row--out {
+  opacity: 0.55;
+}
+.review__main {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.review__match {
+  font-weight: 600;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.review__us {
+  color: var(--accent);
+}
+.review__meta {
+  font-size: 13px;
+  color: var(--text-2);
+}
+.review__flags {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+}
+.review__flag {
+  padding-left: 10px;
+  border-left: 3px solid var(--warn);
+  color: var(--warn);
+}
+.review__flag--missing {
+  border-left-color: var(--danger);
+  color: var(--danger);
+}
+.review__fix {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  font-size: 13px;
+}
+.review__fix label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2);
+}
+.review__side {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-2);
+}
+.review__include {
+  align-self: start;
+  margin: 0;
+}
+.pack__controls {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  max-width: none;
+}
+.pack__range {
+  margin: 0;
+  font-size: 13px;
+}
+
 /* Add a deal */
 .sp-form {
   display: grid;
@@ -2857,6 +3156,29 @@ details.more[open] > summary::before {
   }
   .work__actions .btn {
     min-height: 44px;
+  }
+  .season__tab {
+    font-size: 18px;
+    padding: 8px 10px 7px;
+  }
+  .season__team {
+    width: 100%;
+  }
+  .season__team select {
+    flex: 1;
+    min-width: 0;
+  }
+  .season-numbers b {
+    font-size: 30px;
+  }
+  .season-sources,
+  .season-comp,
+  .pack__controls,
+  .season-settings__body {
+    grid-template-columns: 1fr;
+  }
+  .review__row {
+    grid-template-columns: 1fr;
   }
   .sp-deal-view__share .btn,
   .sp-report__actions .btn--primary {

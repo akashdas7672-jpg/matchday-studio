@@ -1,0 +1,29 @@
+{
+  "scope": "football",
+  "rules": [
+    {
+      "id": "football-no-feeds",
+      "text": "Results come from the club: typed, pasted from the club's own records, or a league secretary's file. The FA's Full-Time service has no public API and is never scraped."
+    },
+    {
+      "id": "football-governing",
+      "text": "No FA, county FA or league crests on graphics without written permission. \"FA\" and league names may appear as plain text in a fixture or competition name."
+    },
+    {
+      "id": "fa-youth-u7-u11",
+      "text": "FA Youth Standard Code of Rules, Rule 21(D): results and grading tables for U7 to U11 may be collected but not published. For those age groups no pack, graphic or caption shows a result, score or table."
+    },
+    {
+      "id": "fa-awarded",
+      "text": "FA Standard Code of Rules, Rule 20(E): a match awarded for failure to fulfil a fixture carries the points \"without the awarding of goals\". Awarded results never add goals to a record or a table."
+    }
+  ],
+  "blocked": [],
+  "noResultsAgeGroups": [
+    "U7",
+    "U8",
+    "U9",
+    "U10",
+    "U11"
+  ]
+}

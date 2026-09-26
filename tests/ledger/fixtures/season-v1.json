@@ -1,0 +1,174 @@
+{
+  "format": "matchday-studio-season",
+  "version": 1,
+  "exportedAt": "2026-05-01T12:00:00.000Z",
+  "ledger": {
+    "version": 1,
+    "organisations": [
+      {
+        "kind": "league",
+        "name": "Riverside & District Sunday League",
+        "parentId": null,
+        "id": "org_01KJMA2A70DWVKVT8H8SCCDPHJ"
+      },
+      {
+        "kind": "club",
+        "name": "Riverside Athletic",
+        "parentId": "org_01KJMA2A70DWVKVT8H8SCCDPHJ",
+        "id": "org_01KJMA44T04VCW92N1HCTSWMXE"
+      },
+      {
+        "kind": "team",
+        "name": "First XI",
+        "parentId": "org_01KJMA44T04VCW92N1HCTSWMXE",
+        "id": "org_01KJMA5ZD0THYEQQBVQT20PBA2"
+      }
+    ],
+    "sponsors": [
+      {
+        "name": "Bramley's Bakery",
+        "wording": "",
+        "logo": null,
+        "id": "spn_01KJMA7T00RBVGEBZQS58DQKWV"
+      }
+    ],
+    "deals": [
+      {
+        "sponsorId": "spn_01KJMA7T00RBVGEBZQS58DQKWV",
+        "orgId": "org_01KJMA44T04VCW92N1HCTSWMXE",
+        "title": "Main club partner 2026",
+        "termStart": "2026-03-01",
+        "termEnd": "2026-08-31",
+        "valuePence": 150000,
+        "primary": true,
+        "contract": {
+          "name": "bramleys.txt",
+          "text": "Bramley's Bakery sponsorship, 2026 season.\n3.1 The Club will publish 8 Instagram posts featuring the Sponsor during the season.\n3.2 The Sponsor's logo will appear on all matchday graphics.\n3.3 The Sponsor's name will be shown on the LED board at every home game.",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        },
+        "result": null,
+        "id": "deal_01KJMA9MK0DWXGP7KVCSRQ7RKZ",
+        "createdAt": "2026-03-01T09:06:00.000Z"
+      }
+    ],
+    "deliverables": [
+      {
+        "periodStart": "2026-03-01",
+        "periodEnd": "2026-08-31",
+        "confirmedBy": "Sam Rivera",
+        "what": "Instagram posts featuring the sponsor",
+        "channel": "instagram",
+        "quantity": 8,
+        "unit": "posts",
+        "counts": [
+          "feed",
+          "story"
+        ],
+        "clause": {
+          "ref": "3.1",
+          "quote": "The Club will publish 8 Instagram posts featuring the Sponsor during the season."
+        },
+        "id": "dlv_01KJMAD9S0TBFYGQVKK764YV63",
+        "dealId": "deal_01KJMA9MK0DWXGP7KVCSRQ7RKZ",
+        "confirmedAt": "2026-03-01T09:08:00.000Z"
+      },
+      {
+        "periodStart": "2026-03-01",
+        "periodEnd": "2026-08-31",
+        "confirmedBy": "Sam Rivera",
+        "what": "Logo on all matchday graphics",
+        "channel": "matchday_graphics",
+        "quantity": null,
+        "unit": "graphics",
+        "counts": [
+          "feed",
+          "story"
+        ],
+        "clause": {
+          "ref": "3.2",
+          "quote": "The Sponsor's logo will appear on all matchday graphics."
+        },
+        "id": "dlv_01KJMAGYZ08M4CMGRXCGVZQND5",
+        "dealId": "deal_01KJMA9MK0DWXGP7KVCSRQ7RKZ",
+        "confirmedAt": "2026-03-01T09:10:00.000Z"
+      },
+      {
+        "periodStart": "2026-03-01",
+        "periodEnd": "2026-08-31",
+        "confirmedBy": "Sam Rivera",
+        "what": "Name on the LED board at home games",
+        "channel": "led_board",
+        "quantity": 10,
+        "unit": "home games",
+        "counts": [],
+        "clause": {
+          "ref": "3.3",
+          "quote": "The Sponsor's name will be shown on the LED board at every home game."
+        },
+        "id": "dlv_01KJMAMM50HE77B775DAYWSQD8",
+        "dealId": "deal_01KJMA9MK0DWXGP7KVCSRQ7RKZ",
+        "confirmedAt": "2026-03-01T09:12:00.000Z"
+      }
+    ],
+    "assets": [
+      {
+        "kind": "feed",
+        "contentHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "style": "scoreline",
+        "clubId": "org_01KJMA44T04VCW92N1HCTSWMXE",
+        "matchDate": "2026-04-11",
+        "label": "Riverside Athletic 2–1 Harbourside Rovers",
+        "sponsorIds": [
+          "spn_01KJMA7T00RBVGEBZQS58DQKWV"
+        ],
+        "id": "ast_01KJMAR9B0B9VEQB93TSK80ZCC",
+        "createdAt": "2026-03-01T09:14:00.000Z"
+      }
+    ],
+    "placements": [
+      {
+        "id": "plc_01KJMAVYH0AY93ZZ10EZDKCF92",
+        "assetId": "ast_01KJMAR9B0B9VEQB93TSK80ZCC",
+        "deliverableId": "dlv_01KJMAD9S0TBFYGQVKK764YV63",
+        "createdAt": "2026-03-01T09:16:00.000Z",
+        "note": ""
+      },
+      {
+        "id": "plc_01KJMAZKQ0BVBR2BRD4PFZJ7C6",
+        "assetId": "ast_01KJMAR9B0B9VEQB93TSK80ZCC",
+        "deliverableId": "dlv_01KJMAGYZ08M4CMGRXCGVZQND5",
+        "createdAt": "2026-03-01T09:18:00.000Z",
+        "note": ""
+      }
+    ],
+    "evidence": [
+      {
+        "id": "evd_01KJMB38X04EDP6Z0VCXF075N5",
+        "placementId": "plc_01KJMAVYH0AY93ZZ10EZDKCF92",
+        "url": "https://www.instagram.com/p/Cx1abcDEF/",
+        "platform": "instagram",
+        "postedAt": "2026-04-11",
+        "recordedAt": "2026-03-01T09:20:00.000Z",
+        "review": {
+          "status": "pending"
+        }
+      },
+      {
+        "id": "evd_01KJMB6Y3031VZ8Z1HBC0YD0TG",
+        "placementId": "plc_01KJMAZKQ0BVBR2BRD4PFZJ7C6",
+        "url": "https://www.instagram.com/p/Cx1abcDEF/",
+        "platform": "instagram",
+        "postedAt": "2026-04-11",
+        "recordedAt": "2026-03-01T09:22:00.000Z",
+        "review": {
+          "status": "pending"
+        }
+      }
+    ],
+    "settings": {
+      "reviewerName": "",
+      "clubId": "org_01KJMA44T04VCW92N1HCTSWMXE",
+      "demo": false
+    }
+  }
+}

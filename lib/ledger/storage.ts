@@ -1,3 +1,4 @@
+import { upgradeLedger } from "./migrate";
 import { LedgerSchema, integrityProblems, type Ledger } from "./schema";
 
 /**
@@ -84,7 +85,9 @@ export type LoadResult = { status: "empty" } | { status: "ok"; ledger: Ledger } 
 export async function loadLedger(store: KeyValueStore): Promise<LoadResult> {
   const raw = await store.get(SEASON_KEY);
   if (raw === undefined || raw === null) return { status: "empty" };
-  const parsed = LedgerSchema.safeParse(raw);
+  const upgraded = upgradeLedger(raw);
+  if (!upgraded.ok) return { status: "unreadable", problems: [upgraded.problem] };
+  const parsed = LedgerSchema.safeParse(upgraded.ledger);
   if (!parsed.success) return { status: "unreadable", problems: parsed.error.issues.slice(0, 5).map((i) => `${i.path.join(".")}: ${i.message}`) };
   const problems = integrityProblems(parsed.data);
   if (problems.length) return { status: "unreadable", problems };

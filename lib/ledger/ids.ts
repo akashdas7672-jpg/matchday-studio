@@ -12,6 +12,9 @@ export const ID_KINDS = {
   asset: "ast",
   placement: "plc",
   evidence: "evd",
+  competition: "cmp",
+  match: "mat",
+  player: "ply",
 } as const;
 
 export type IdKind = keyof typeof ID_KINDS;

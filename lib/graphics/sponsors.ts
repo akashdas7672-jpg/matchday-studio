@@ -1,5 +1,6 @@
 import type { Ctx } from "./common";
 import { drawTracked } from "./common";
+import { t } from "../i18n";
 import { BODY, fitSingleLine, fontString } from "./text";
 
 /**
@@ -24,6 +25,8 @@ export interface SponsorMarks {
   /** Logo of the sponsor named in the strip's text, if it has one. */
   primaryLogo: SponsorLogo | null;
   partners: PartnerMark[];
+  /** The label over the right-hand group; by default PARTNER or PARTNERS. A "powered by" sponsor sets POWERED BY. */
+  label?: string;
 }
 
 export function hasMarks(m: SponsorMarks | null | undefined): m is SponsorMarks {
@@ -102,7 +105,7 @@ export function drawSponsorMarks(ctx: Ctx, marks: SponsorMarks, s: Strip) {
   // Partners: a small tracked label over one line of marks, right-aligned (or centred when alone).
   let primaryRight = s.W - s.margin;
   if (marks.partners.length) {
-    const label = marks.partners.length === 1 ? "PARTNER" : "PARTNERS";
+    const label = marks.label ?? (marks.partners.length === 1 ? t("graphic.partner") : t("graphic.partners"));
     const zoneMax = hasPrimary ? inner * 0.44 : inner;
     const logoH = s.h * 0.34;
     const measured = partnerLine(ctx, marks.partners, logoH, zoneMax, null);

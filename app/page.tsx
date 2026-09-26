@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ExportTray, { type ExportKey, type ExportReadiness } from "@/components/ExportTray";
 import Pitch from "@/components/Pitch";
 import { SeasonProvider, useSeason } from "@/components/SeasonProvider";
-import SponsorsArea from "@/components/sponsors/SponsorsArea";
+import SeasonArea, { type Section } from "@/components/season/SeasonArea";
 import LinkPrompt from "@/components/sponsors/LinkPrompt";
 import { useGraphicSponsors } from "@/components/sponsors/useGraphicSponsors";
 import type { Snap } from "@/lib/sheet";
@@ -43,17 +43,23 @@ export default function Page() {
 }
 
 function Studio() {
-  // Two areas in one page, so the match you're working on survives a visit to Sponsors.
+  // Two areas in one page, so the match you're working on survives a visit to the Season area.
+  // ?area=sponsors (links from before the Season area) opens it at Sponsors.
   const [area, setAreaState] = useState<Area>("matchday");
+  const [seasonStart, setSeasonStart] = useState<Section>("results");
   const setArea = (next: Area) => {
     setAreaState(next);
     const url = new URL(window.location.href);
-    if (next === "sponsors") url.searchParams.set("area", "sponsors");
+    if (next === "season") url.searchParams.set("area", "season");
     else url.searchParams.delete("area");
     window.history.pushState({ area: next }, "", url);
   };
   useEffect(() => {
-    const read = () => setAreaState(new URLSearchParams(window.location.search).get("area") === "sponsors" ? "sponsors" : "matchday");
+    const read = () => {
+      const a = new URLSearchParams(window.location.search).get("area");
+      if (a === "sponsors") setSeasonStart("sponsors");
+      setAreaState(a === "season" || a === "sponsors" ? "season" : "matchday");
+    };
     read();
     window.addEventListener("popstate", read);
     return () => window.removeEventListener("popstate", read);
@@ -435,12 +441,12 @@ function Studio() {
       <span className="sr-only" role="status" aria-live="polite">
         {announcement}
       </span>
-      <a className="skip" href={area === "sponsors" ? "#sponsors-panel" : "#stage-panel"}>
-        {area === "sponsors" ? "Skip to sponsors" : "Skip to your posts"}
+      <a className="skip" href={area === "season" ? "#season-panel" : "#stage-panel"}>
+        {area === "season" ? "Skip to the season" : "Skip to your posts"}
       </a>
       <Toolbar match={match} fictional={!empty && previewBrief.demo} primary={primary} onStartOver={startBlank} area={area} onArea={setArea} />
-      {area === "sponsors" ? (
-        <SponsorsArea onMessage={showToast} clubHint={form.clubName} />
+      {area === "season" ? (
+        <SeasonArea onMessage={showToast} clubHint={form.clubName} initial={seasonStart} />
       ) : (
       <main className={`main ${empty ? "main--empty" : ""}`}>
         <Stage
