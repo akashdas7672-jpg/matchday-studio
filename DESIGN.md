@@ -79,20 +79,27 @@ Derived, not new tokens: sequences step on a **75ms stagger grid** (half of fast
 - `prefers-reduced-motion`: everything is instant, or a single fast fade where a change would otherwise be missed. Demo mode fills the text at once.
 - Budget: steady ~60fps with Chrome CPU throttling at 4× on a 375px viewport. Sequences run on the compositor (Web Animations on transform and opacity), so main-thread work never stalls a moment in flight.
 
+### Measured
+Production build, headless Chrome, 375px with 4× CPU throttling, frames timed with `requestAnimationFrame` and long-animation-frame entries:
+- Header flaps, sheet drags and flings: steady 16.7ms, no long frames.
+- The build, the style and view cross-morphs: steady 16.7ms once moving; the click itself costs one 60–85ms frame (the React update inside the view-transition callback) before anything moves.
+- Floodlight warm-up: one 53ms frame at page load (hydration), which doesn't affect the compositor-driven fade.
+- The build's final frame is pixel-identical to a reduced-motion run of the same input (at 375 and 1440).
+
 ### Tech
 CSS transitions and keyframes for states, the Web Animations API for sequences and physics, the View Transitions API for shared-element and cross-morph moments (with a Web Animations fallback), and the existing canvas renderer for everything inside the graphic. No animation library.
 
 ### The moments
 | # | Moment | Job | Motion |
 |---|---|---|---|
-| 1 | **The build** after Make my post | Show cause and effect: your sentence becomes this graphic | A broadcast reveal, 1200ms, click to skip. Score tiles flip like a scoreboard (base, spring, one stagger apart) · the result word slams in (base, spring, from 150% scale) · scorers slide in one by one (base, out, one stagger apart) · the next-game bar wipes across (base, in-out) · one volt flash sweeps the frame, "full time" (fast). Then the canvas draws the export frame and the overlays are removed. |
+| 1 | **The build** after Make my post | Show cause and effect: your sentence becomes this graphic | A broadcast reveal, 1200ms, click to skip. Score tiles flip like a scoreboard (base, spring, one stagger apart) · the result word slams in (base, spring, from 150% scale) · scorers slide in one by one (base, out, one stagger apart) · the next-game bar wipes across (base, in-out) · one volt flash sweeps the frame, "full time" (fast). Coming from the start screen it starts as the morphing frame lands (7 stagger steps in). A stand-in shows the base image while the real canvas does its normal export draw underneath; at the end the overlays are removed, so what stays is the export draw itself. |
 | 2 | **Start → stage** | Guide attention: the example you looked at becomes your post | The example graphic morphs into the stage graphic's position and size (hero, in-out), a shared-element view transition. Fallback: the same move with Web Animations. |
 | 3 | **Scoreboard header** | Confirm the edit: the header follows the score as you type | Each score tile is a split-flap: the old number's top flap falls, the new one's bottom flap drops into place (fast + base, spring). |
-| 4 | **Style toggle** | Show cause and effect: same facts, new composition | Classic ↔ Scoreline cross-morph: the old style scales up slightly and fades, the new one settles in from 98% (base, in-out). |
+| 4 | **Style toggle** | Show cause and effect: same facts, new composition | Classic ↔ Scoreline cross-morph: the old style scales up slightly and fades, the new one settles in from 98% (base, in-out). Feed ↔ Story ↔ Caption and Actual size use the same cross-morph, reshaping the frame (this replaced the old width/height transitions). |
 | 5 | **The pitch** | Set the scene once, then add depth | Floodlights warm up on first load (hero: a quick sodium flicker, then full). Desktop with a mouse only: stripes and floodlights drift a few px with the pointer (4px stripes, 8px lights). Never on phones or touch. |
 | 6 | **Micro-interactions** | Confirm actions | Buttons compress to 97% on press (fast, out) and spring back. "Check this" fields pulse once when they appear, then stay still. The Downloaded ✓ stamp lands with weight (base, spring, from 160% and −6°). The toast slides up and settles (base, spring), then leaves (fast). |
 | 7 | **Phone bottom sheet** | Direct manipulation: the form is a physical sheet | Follows the finger 1:1 with rubber-banding past the top; on release it projects the fling and snaps to closed, half or full with a velocity-seeded spring (base). The backdrop tracks the sheet. |
-| 8 | **Demo mode** `/?demo=1` | For recording the demo video | Types the club and the example sentence at human speed (with small pauses at punctuation), presses Make my post, and the build plays. Only with the URL flag. Any real input cancels it. |
+| 8 | **Demo mode** `/?demo=1` | For recording the demo video | After the floodlights warm up, types "Riverside Athletic" and the example sentence at human speed (one stagger step per character, uneven, a fast beat at punctuation; seeded so every take is identical), visibly presses Make my post, and the morph and build play: about 13s from load to the finished graphic. Only with the URL flag. Any real key or tap cancels it. |
 
 ## States
 - **Empty:** the start screen; "Some details are missing, so placeholders are shown" as a quiet pill under a draft graphic.
