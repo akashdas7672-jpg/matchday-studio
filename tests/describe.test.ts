@@ -221,3 +221,42 @@ describe("describe your match: into the form", () => {
     expect(runChecks(brief).filter((f) => f.level === "error")).toEqual([]);
   });
 });
+
+describe("describe your match: opposition scorers are never listed as ours", () => {
+  it("drops 'Oakfield's Jones' and keeps our scorer", () => {
+    expectReads("We lost 2-1 to Oakfield. Oakfield's Jones scored twice and Sam got one for us.", { clubScore: "1-2", opponent: "Oakfield", scorers: "Sam" });
+  });
+  it("drops an opposition player inside a list of our scorers", () => {
+    expectReads("We drew 2-2 with Oakfield. Sam, Priya and Oakfield's Jones scored.", { clubScore: "2-2", opponent: "Oakfield", scorers: "Sam, Priya" });
+  });
+  it("drops a player of a team that is named but not read as the opponent", () => {
+    expectReads("We lost 2-1. Oakfield's Jones scored twice. Sam scored.", { clubScore: "1-2", scorers: "Sam" });
+  });
+  it("drops a multi-word team's player, and a short form of the opponent's name", () => {
+    expectReads("We lost 2-1 to Oakfield Town. Oakfield Town's Jones scored twice. Sam scored.", { clubScore: "1-2", opponent: "Oakfield Town", scorers: "Sam" });
+    expectReads("We lost 2-1 to Oakfield Town. Oakfield's Jones scored twice. Sam scored.", { clubScore: "1-2", opponent: "Oakfield Town", scorers: "Sam" });
+  });
+  it("drops a plural possessive such as 'Rovers' Jones'", () => {
+    expectReads("We lost 2-1 to Harbourside Rovers. Rovers' Jones scored twice, Sam scored.", { clubScore: "1-2", opponent: "Harbourside Rovers", scorers: "Sam" });
+  });
+  it("drops 'their striker Jones' and 'the opposition's Jones'", () => {
+    expectReads("We lost 2-1 to Oakfield. Sam scored. Their striker Jones scored twice.", { clubScore: "1-2", opponent: "Oakfield", scorers: "Sam" });
+    expectReads("We lost 2-1 to Oakfield. Sam scored and the opposition's Jones got two.", { clubScore: "1-2", opponent: "Oakfield", scorers: "Sam" });
+  });
+  it("drops 'Jones scored twice for Oakfield', in either case", () => {
+    expectReads("We lost 2-1 to Oakfield. Jones scored twice for Oakfield. Sam scored.", { clubScore: "1-2", opponent: "Oakfield", scorers: "Sam" });
+    expectReads("we lost 2-1 to oakfield. jones scored twice for oakfield, sam scored.", { clubScore: "1-2", opponent: "Oakfield", scorers: "Sam" }, ["opponent", "notes.0"]);
+  });
+  it("drops an opposition player from a 'goals from' list", () => {
+    expectReads("We drew 1-1 with Oakfield. Goals from Sam and Oakfield's Jones.", { clubScore: "1-1", opponent: "Oakfield", scorers: "Sam" });
+  });
+  it("keeps our own players named with the club, 'our' or 'for us'", () => {
+    expectReads("We won 2-1 against Oakfield. Riverside's Sam scored twice.", { clubScore: "2-1", opponent: "Oakfield", scorers: "Sam 2" });
+    expectReads("We won 2-1 against Oakfield. Our striker Sam scored twice.", { clubScore: "2-1", opponent: "Oakfield", scorers: "Sam 2" });
+    expectReads("We won 2-1 against Oakfield. Sam scored twice for Riverside.", { clubScore: "2-1", opponent: "Oakfield", scorers: "Sam 2" });
+    expectReads("We won 1-0 against Oakfield. Sam scored for the first time.", { clubScore: "1-0", opponent: "Oakfield", scorers: "Sam" });
+  });
+  it("still counts their keeper's own goal for us without listing a scorer", () => {
+    expectReads("We won 1-0 against Oakfield. Their keeper scored an own goal.", { clubScore: "1-0", opponent: "Oakfield", ownGoals: 1 }, ["notes.0"]);
+  });
+});

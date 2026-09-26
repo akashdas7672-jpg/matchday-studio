@@ -195,9 +195,53 @@ function readNameBackward(s: string, idx: number, maxWords = 4): NameHit | null 
 interface NameList {
   names: NameHit[];
   counts: number[];
+  /**
+   * Whose player each name is, when the text says so: a team from a possessive
+   * ("Oakfield's Jones" -> "Oakfield"), "their" for their/opposition, "our" for our.
+   * Undefined when nothing is said, which reads as one of ours.
+   */
+  owners: Array<string | undefined>;
   start: number;
   end: number;
   ambiguous: boolean;
+}
+
+/** "Oakfield's", "Rovers'": a team or person that owns the name after it. */
+const POSSESSIVE = /^[A-Za-z][A-Za-z-]*(?:'s|s')$/;
+const NOT_POSSESSIVE = new Set(["it's", "that's", "there's", "what's", "who's", "he's", "she's", "let's", "here's"]);
+const isPossessive = (tok: Tok | undefined) => Boolean(tok?.word && POSSESSIVE.test(tok.t) && !NOT_POSSESSIVE.has(tok.t.toLowerCase()));
+/** A list name never includes a possessive: that word says whose player it is. */
+const listWord = (tok: Tok | undefined, mode: Mode) => nameWord(tok, mode) && !isPossessive(tok);
+const THEIR_WORDS = new Set(["their", "opposition", "opposition's", "opponents", "opponents'", "opposing", "visiting"]);
+/** Role words that can sit between an owner and a player: "their striker Jones", "Oakfield's keeper Smith". */
+const ROLE_WORDS = new Set(
+  `striker keeper goalkeeper defender midfielder winger forward captain skipper sub substitute player lad man number no new signing star veteran young centre-back full-back left-back right-back centre-forward`.split(/\s+/),
+);
+
+/**
+ * Walk back from `i` (the token before a player's name) over role words to a
+ * possessive or "their"/"our". Returns the owner and the index before it, or
+ * null when the name has no stated owner.
+ */
+function ownerBefore(s: string, toks: Tok[], i: number): { owner: string; next: number; start: number } | null {
+  let j = i;
+  for (let roles = 0; j >= 0 && roles <= 2; roles++) {
+    const tok = toks[j];
+    if (!tok?.word) return null;
+    const lower = tok.t.toLowerCase();
+    if (isPossessive(tok)) {
+      const own = [tok];
+      let q = j - 1;
+      const upper = /^[A-Z]/.test(tok.t);
+      while (q >= 0 && own.length < 4 && toks[q].word && !ALWAYS_STOP.has(toks[q].t.toLowerCase()) && /^[A-Z]/.test(toks[q].t) === upper) own.unshift(toks[q--]);
+      return { owner: s.slice(own[0].start, tok.end).replace(/'s$|'$/i, ""), next: q, start: own[0].start };
+    }
+    if (THEIR_WORDS.has(lower)) return { owner: "their", next: j - 1, start: tok.start };
+    if (lower === "our") return { owner: "our", next: j - 1, start: tok.start };
+    if (!ROLE_WORDS.has(lower)) return null;
+    j--;
+  }
+  return null;
 }
 
 /** "Sam, Priya and Tom" ending just before `idx` (the verb). Names are one or two words. */
@@ -207,11 +251,12 @@ function readListBackward(s: string, idx: number): NameList {
   while (i >= 0 && LIST_ADVERBS.has(toks[i].t.toLowerCase())) i--;
   const mode: Mode = toks[i] && /^[A-Z]/.test(toks[i].t) ? "upper" : "lower";
   const names: NameHit[] = [];
+  const owners: Array<string | undefined> = [];
   let start = idx;
   let ambiguous = false;
   while (i >= 0) {
     const words: Tok[] = [];
-    while (i >= 0 && words.length < 3 && nameWord(toks[i], mode)) words.unshift(toks[i--]);
+    while (i >= 0 && words.length < 3 && listWord(toks[i], mode)) words.unshift(toks[i--]);
     if (!words.length) break;
     start = words[0].start;
     if (words.length > 2) {
@@ -219,6 +264,12 @@ function readListBackward(s: string, idx: number): NameList {
       break;
     }
     names.unshift(hit(s, words, mode));
+    const owned = ownerBefore(s, toks, i);
+    owners.unshift(owned?.owner);
+    if (owned) {
+      i = owned.next;
+      start = owned.start;
+    }
     const sep = toks[i];
     if (sep && (sep.t === "," || sep.t === "&" || sep.t.toLowerCase() === "and")) {
       i--;
@@ -226,23 +277,38 @@ function readListBackward(s: string, idx: number): NameList {
     }
     break;
   }
-  return { names: ambiguous ? [] : names, counts: names.map(() => 1), start, end: idx, ambiguous };
+  return { names: ambiguous ? [] : names, counts: names.map(() => 1), owners: ambiguous ? [] : owners, start, end: idx, ambiguous };
 }
 
 /** "goals from Sam (2) and Priya" starting at `from`. */
 function readListForward(s: string, from: number): NameList {
   const names: NameHit[] = [];
   const counts: number[] = [];
+  const owners: Array<string | undefined> = [];
   let pos = from;
   let ambiguous = false;
   for (;;) {
     const toks = tokenize(s.slice(pos), pos);
-    const first = toks[0];
+    let i = 0;
+    // Whose player: "their Jones", "our Sam", "Oakfield's Jones", "Oakfield Town's keeper Smith".
+    let owner: string | undefined;
+    const lead = toks[0]?.t.toLowerCase();
+    if (lead && THEIR_WORDS.has(lead)) (owner = "their"), i++;
+    else if (lead === "our") (owner = "our"), i++;
+    else {
+      let k = 0;
+      while (k < 3 && toks[k]?.word && !isPossessive(toks[k]) && !ALWAYS_STOP.has(toks[k].t.toLowerCase())) k++;
+      if (isPossessive(toks[k])) {
+        owner = s.slice(toks[0].start, toks[k].end).replace(/'s$|'$/i, "");
+        i = k + 1;
+      }
+    }
+    if (owner) while (toks[i] && ROLE_WORDS.has(toks[i].t.toLowerCase())) i++;
+    const first = toks[i];
     if (!first?.word) break;
     const mode: Mode = /^[A-Z]/.test(first.t) ? "upper" : "lower";
     const words: Tok[] = [];
-    let i = 0;
-    while (words.length < 3 && nameWord(toks[i], mode)) words.push(toks[i++]);
+    while (words.length < 3 && listWord(toks[i], mode)) words.push(toks[i++]);
     if (!words.length) break;
     if (words.length > 2) {
       ambiguous = true;
@@ -250,6 +316,7 @@ function readListForward(s: string, from: number): NameList {
     }
     const h = hit(s, words, mode);
     names.push(h);
+    owners.push(owner);
     pos = h.end;
     const count = /^\s*(?:\((\d{1,2})\)|x\s?(\d{1,2})\b)/i.exec(s.slice(pos));
     counts.push(count ? Number(count[1] ?? count[2]) : 1);
@@ -258,7 +325,7 @@ function readListForward(s: string, from: number): NameList {
     if (!sep) break;
     pos += sep[0].length;
   }
-  return { names: ambiguous ? [] : names, counts, start: from, end: pos, ambiguous };
+  return { names: ambiguous ? [] : names, counts, owners: ambiguous ? [] : owners, start: from, end: pos, ambiguous };
 }
 
 const titleCase = (s: string) => s.replace(/(^|[\s-])([a-z])/g, (_m, a: string, b: string) => a + b.toUpperCase());
@@ -465,6 +532,8 @@ function resultWord(seg: string): ResultWord | "conflict" | undefined {
 interface ScorerClause {
   list: NameList;
   goals: number;
+  /** "Jones scored twice for Oakfield": the team named after "for", if any. */
+  forTeam?: NameHit;
 }
 
 const SCORE_VERB = /\b(scored|scores|netted|nets|bagged|grabbed|got|notched|struck)\b/gi;
@@ -487,9 +556,11 @@ function scorerClauses(seg: string): ScorerClause[] {
     const clause = seg.slice(end).split(/[.,;!?]|\band\b|\bbut\b/i)[0];
     if (NEEDS_OBJECT.has(verb) && !GOALISH.test(clause)) continue;
     if (/\bown[- ]goals?\b|\bog\b/i.test(clause)) continue; // "Sam scored an own goal": whose goal is unclear
-    if (/\bfor (?:them|the opposition|the other side|their)\b/i.test(clause)) continue;
+    if (/\bfor (?:them|the opposition|the other side|their|the visitors|the hosts)\b/i.test(clause)) continue;
+    const forAt = /\bfor\s+/i.exec(clause);
+    const forTeam = forAt ? readNameForward(seg, end + forAt.index + forAt[0].length) ?? undefined : undefined;
     const list = readListBackward(seg, m.index ?? 0);
-    out.push({ list: { ...list, end }, goals: goalsFrom(clause) });
+    out.push({ list: { ...list, end }, goals: goalsFrom(clause), forTeam });
   }
   const forward = /\b(?:goals? (?:came )?(?:from|by)|goal ?scorers?\s*:?|scorers?\s*:|scored by|(a brace|a double|two goals) (?:from|for)|(a hat[- ]?trick|a treble) (?:from|for))\s+/gi;
   for (const m of seg.matchAll(forward)) {
@@ -575,7 +646,7 @@ function firstPerson(s: string, clubName: string): string {
   let out = s;
   for (const name of names) {
     out = out.replace(new RegExp(`\\b${escapeRe(name)}\\b(?!')`, "gi"), (_m, offset: number, whole: string) =>
-      /\b(?:beat|battered|hammered|thrashed|smashed|to|with|against|vs\.?|v\.?|versus|by|over|played|hosted|\d{1,2}-\d{1,2})\s*$/i.test(whole.slice(0, offset)) ? "us" : "we",
+      /\b(?:beat|battered|hammered|thrashed|smashed|to|with|against|vs\.?|v\.?|versus|by|over|for|played|hosted|\d{1,2}-\d{1,2})\s*$/i.test(whole.slice(0, offset)) ? "us" : "we",
     );
   }
   return out;
@@ -653,7 +724,16 @@ export function parseMatchDescription(text: string, clubName: string, today: str
     const keep = c.list.names.map((n) => !(/^\s*,/.test(res.slice(n.end)) && allOppHits.some((h) => h.start === n.start && h.end === n.end)));
     const names = c.list.names.filter((_, i) => keep[i]);
     const start = names[0]?.start ?? c.list.end;
-    return { ...c, list: { ...c.list, names, counts: c.list.counts.filter((_, i) => keep[i]), start: c.list.start === c.list.names[0]?.start ? start : c.list.start } };
+    return {
+      ...c,
+      list: {
+        ...c.list,
+        names,
+        counts: c.list.counts.filter((_, i) => keep[i]),
+        owners: c.list.owners.filter((_, i) => keep[i]),
+        start: c.list.start === c.list.names[0]?.start ? start : c.list.start,
+      },
+    };
   });
   const oppHits = allOppHits.filter((h) => !clauses.some((c) => overlaps(h, c.list)));
   const tangled = clauses.filter((c) => c.list.ambiguous || allOppHits.some((h) => overlaps(h, c.list)));
@@ -663,11 +743,20 @@ export function parseMatchDescription(text: string, clubName: string, today: str
     if (opponent.check) check.add("opponent");
   }
 
+  // A scorer is ours only when nothing says otherwise. "Oakfield's Jones", "their striker Jones",
+  // "Jones scored for Oakfield" and a player of any other named team are never listed as ours.
+  const clubFirst = clubName.trim().split(/\s+/)[0];
+  const ourTeam = (team: string) => /^(?:our|us|we)$/i.test(team) || same(team, clubName) || (clubFirst.length >= 4 && same(team, clubFirst));
+  const ours = (owner: string | undefined) => owner === undefined || ourTeam(owner);
+  const playsForThem = (c: ScorerClause) =>
+    Boolean(c.forTeam && !ourTeam(c.forTeam.name) && (!c.forTeam.lowercase || same(c.forTeam.name, parsed.opponent)));
+
   const scorers = new Map<string, Scorer>();
   let lowercaseNames = false;
   for (const c of clauses) {
-    if (tangled.includes(c)) continue;
+    if (tangled.includes(c) || playsForThem(c)) continue;
     c.list.names.forEach((n, i) => {
+      if (!ours(c.list.owners[i])) return;
       if (same(n.name, parsed.opponent) || same(n.name, clubName) || same(n.name, parsed.sponsorName)) return;
       const goals = c.goals || c.list.counts[i] || 1;
       const name = n.lowercase ? titleCase(n.name) : n.name;
