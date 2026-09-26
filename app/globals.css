@@ -658,6 +658,256 @@ p {
   font-weight: 600;
 }
 
+/* "Posted it? Paste the link": one quiet line until it's opened */
+.linkprompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 14px;
+}
+.linkprompt--compact {
+  font-size: 13px;
+}
+.linkprompt__open {
+  color: var(--text);
+}
+.linkprompt__saved {
+  color: var(--ok);
+  font-weight: 600;
+}
+.export-row .linkprompt__saved {
+  color: var(--ok);
+}
+.linkprompt__hint {
+  color: var(--text-2);
+  font-size: 12px;
+}
+.linkprompt--open input {
+  flex: 1 1 220px;
+  min-width: 0;
+  min-height: 36px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-control);
+  padding: 6px 10px;
+  background: var(--field-bg);
+  color: var(--text);
+  font-size: 14px;
+}
+.linkprompt--open input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  outline: none;
+}
+.linkprompt--open input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+.linkprompt__error {
+  flex-basis: 100%;
+  color: var(--danger);
+  font-size: 13px;
+  font-weight: 600;
+}
+.export-row .linkprompt__error {
+  color: var(--danger);
+}
+
+/* Work lists: links to check, waiting for links */
+.work-lists {
+  display: grid;
+  gap: 24px;
+}
+.work-section {
+  display: grid;
+  gap: 8px;
+}
+.work-section__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--line-strong);
+  padding-top: 14px;
+}
+.work-section h2 {
+  margin: 0;
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.work-count {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--r-control);
+  background: var(--surface-3);
+  font-variant-numeric: tabular-nums;
+}
+.work-who {
+  font-size: 13px;
+  color: var(--text-2);
+}
+.work-who--form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.work-who--form input {
+  min-height: 32px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-control);
+  padding: 4px 10px;
+  background: var(--field-bg);
+  color: var(--text);
+  width: 160px;
+}
+.work-help {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.work-last {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ok);
+  font-weight: 600;
+}
+.work {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.work__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 16px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.work__row--wait {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.work__main {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.work__label {
+  font-weight: 700;
+}
+.work__meta,
+.work__counts {
+  font-size: 13px;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.work__meta .quiet-tag {
+  margin-right: 4px;
+}
+.work__link {
+  color: var(--text);
+}
+.work__link--demo {
+  color: var(--text-2);
+}
+.work__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.work__confirm {
+  min-width: 96px;
+}
+.work__turn {
+  color: var(--text-2);
+  font-size: 13px;
+}
+.work__reject {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.work__reject input {
+  flex: 1 1 220px;
+  min-height: 32px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-control);
+  padding: 4px 10px;
+  background: var(--field-bg);
+  color: var(--text);
+}
+.work-more {
+  justify-self: start;
+  font-size: 13px;
+}
+
+/* A promise's posts */
+.sp-promise__tools {
+  display: flex;
+  gap: 16px;
+  font-size: 13px;
+}
+.sp-log {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16px;
+  padding: 14px;
+  background: var(--surface-2);
+  border-radius: var(--r-panel);
+}
+.sp-log .error,
+.sp-log__actions {
+  grid-column: 1 / -1;
+}
+.sp-log__actions {
+  display: flex;
+  gap: 8px;
+}
+.sp-log .field {
+  margin-bottom: 10px;
+}
+.sp-posts {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 12px;
+  border-left: 2px solid var(--line);
+  display: grid;
+  gap: 2px;
+}
+.sp-post {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 4px 16px;
+  padding: 8px 0;
+  font-size: 13px;
+  align-items: center;
+}
+.sp-post + .sp-post {
+  border-top: 1px solid var(--line);
+}
+.sp-post__label {
+  font-weight: 600;
+}
+.sp-post--proven .sp-post__label::before {
+  content: "✓ ";
+  color: var(--ok);
+}
+.sp-post__link {
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
 /* Add a deal */
 .sp-form {
   display: grid;
@@ -2321,6 +2571,9 @@ details.more[open] > summary::before {
   font-size: 13px;
   display: block;
 }
+.export-row__after {
+  grid-column: 1 / -1;
+}
 /* Success: "Downloaded at 21:04" becomes a stamped confirmation. */
 .export-row .ok {
   display: inline-flex;
@@ -2517,6 +2770,15 @@ details.more[open] > summary::before {
   }
   .pline__fields label:first-child {
     grid-column: 1 / -1;
+  }
+  .work__row,
+  .work__row--wait,
+  .sp-post,
+  .sp-log {
+    grid-template-columns: 1fr;
+  }
+  .work__actions .btn {
+    min-height: 44px;
   }
   .sp-lines__foot {
     position: sticky;

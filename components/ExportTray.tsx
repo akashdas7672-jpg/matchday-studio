@@ -1,6 +1,7 @@
 "use client";
 
 import * as Dialog from "@radix-ui/react-dialog";
+import type { ReactNode } from "react";
 
 export interface ExportReadiness {
   fontsSettled: boolean;
@@ -23,9 +24,11 @@ interface Props {
   onDownload: (key: ExportKey) => void;
   onCopyText: () => void;
   copied: boolean;
+  /** After a download that counts for a sponsor: the quiet "Posted it?" prompt for that row. */
+  after?: Partial<Record<ExportKey, ReactNode>>;
 }
 
-export default function ExportTray({ open, onClose, readiness, hasPack, problems, fictional, statuses, onDownload, onCopyText, copied }: Props) {
+export default function ExportTray({ open, onClose, readiness, hasPack, problems, fictional, statuses, onDownload, onCopyText, copied, after }: Props) {
   const artReady = readiness.briefValid && readiness.fontsSettled && readiness.resultRendered && readiness.storyRendered;
   const waiting = !readiness.briefValid
     ? "Fill in the missing match details to download the images."
@@ -68,6 +71,7 @@ export default function ExportTray({ open, onClose, readiness, hasPack, problems
                 <button type="button" className="btn" disabled={!artReady} onClick={() => onDownload("result")}>
                   Download
                 </button>
+                {after?.result && <div className="export-row__after">{after.result}</div>}
               </div>
               <div className="export-row">
                 <div>
@@ -78,6 +82,7 @@ export default function ExportTray({ open, onClose, readiness, hasPack, problems
                 <button type="button" className="btn" disabled={!artReady} onClick={() => onDownload("story")}>
                   Download
                 </button>
+                {after?.story && <div className="export-row__after">{after.story}</div>}
               </div>
               <div className="export-row">
                 <div>
@@ -94,6 +99,7 @@ export default function ExportTray({ open, onClose, readiness, hasPack, problems
                     {copied ? "Copied" : "Copy text"}
                   </button>
                 </div>
+                {after?.text && <div className="export-row__after">{after.text}</div>}
               </div>
 
               <p className="fineprint">

@@ -3,12 +3,11 @@
 import { useId, useRef, useState } from "react";
 import { useSeason } from "@/components/SeasonProvider";
 import { setSponsorLogo } from "@/lib/ledger/actions";
-import { CHANNEL_NAMES } from "@/lib/ledger/links";
-import { coversLine, money, promiseCount, sponsorName, termLine } from "@/lib/sponsors/format";
+import { coversLine, money, sponsorName, termLine } from "@/lib/sponsors/format";
 import { dealSummary } from "@/lib/sponsors/summary";
 import type { Screen } from "./SponsorsArea";
 import { logoFromFile } from "./logoFile";
-import StageBar, { stageWords } from "./StageBar";
+import PromiseRow from "./PromiseRow";
 
 /** Step three: watch it fill. Every promise, how far it has got, in numbers and words. */
 export default function DealView({ dealId, onGo }: { dealId: string; onGo: (s: Screen) => void }) {
@@ -92,38 +91,9 @@ export default function DealView({ dealId, onGo }: { dealId: string; onGo: (s: S
       </div>
 
       <ol className="sp-promises">
-        {s.progress.map((p) => {
-          const d = p.deliverable;
-          const words = stageWords(p, d.quantity === null);
-          return (
-            <li key={d.id} className="sp-promise">
-              <div className="sp-promise__top">
-                <span className="sp-promise__what">{d.what}</span>
-                <span className="sp-promise__count">
-                  {d.quantity !== null ? (
-                    <>
-                      <b>{Math.min(p.proven, d.quantity)}</b> / {d.quantity}
-                    </>
-                  ) : p.made ? (
-                    <>
-                      <b>{p.proven}</b> of {p.made} made
-                    </>
-                  ) : (
-                    "Nothing made yet"
-                  )}
-                </span>
-              </div>
-              <StageBar progress={p} label={words} />
-              <div className="sp-promise__meta">
-                <span>{words}</span>
-                <span className="muted">
-                  {CHANNEL_NAMES[d.channel]} · {promiseCount(d.quantity, d.unit)}
-                  {d.clause.ref && ` · clause ${d.clause.ref}`}
-                </span>
-              </div>
-            </li>
-          );
-        })}
+        {s.progress.map((p) => (
+          <PromiseRow key={p.deliverable.id} progress={p} />
+        ))}
       </ol>
       <button type="button" className="linkbtn" onClick={() => onGo({ name: "confirm", dealId })}>
         Add another promise from the contract

@@ -232,3 +232,19 @@ export function setSponsorLogo(l: Ledger, sponsorId: string, logo: Ledger["spons
   const next = { ...sponsor, logo };
   return { ok: true, ledger: { ...l, sponsors: l.sponsors.map((s) => (s.id === sponsorId ? next : s)) }, value: next };
 }
+
+/**
+ * Takes back a decision on a link (and the same link on the thing's other
+ * promises), so it waits to be checked again. For a mis-tap: the person
+ * then confirms or turns it down afresh, with their name.
+ */
+export function reopenLink(l: Ledger, evidenceId: string): Result<Evidence[]> {
+  const target = l.evidence.find((e) => e.id === evidenceId);
+  if (!target) return { ok: false, error: "That link isn't in the season." };
+  if (target.review.status === "pending") return { ok: false, error: "That link hasn't been checked yet." };
+  const assetOf = (e: Evidence) => l.placements.find((p) => p.id === e.placementId)?.assetId ?? e.placementId;
+  const at = target.review.at;
+  const group = new Set(l.evidence.filter((e) => e.url === target.url && assetOf(e) === assetOf(target) && e.review.status === target.review.status && e.review.status !== "pending" && e.review.at === at).map((e) => e.id));
+  const evidence = l.evidence.map((e) => (group.has(e.id) ? { ...e, review: { status: "pending" as const } } : e));
+  return { ok: true, ledger: { ...l, evidence }, value: evidence.filter((e) => group.has(e.id)) };
+}

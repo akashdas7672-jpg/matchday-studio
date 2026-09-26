@@ -8,6 +8,7 @@ import { coversLine, sponsorName, termLine } from "@/lib/sponsors/format";
 import { dealState, dealSummary } from "@/lib/sponsors/summary";
 import type { Screen } from "./SponsorsArea";
 import StageBar from "./StageBar";
+import WorkLists from "./WorkLists";
 
 const STEPS = [
   ["Add a deal", "Paste the contract, or the email where it was agreed."],
@@ -103,6 +104,7 @@ export default function SponsorsHome({ onGo, onMessage }: { onGo: (s: Screen) =>
           );
         })}
       </ul>
+      <WorkLists />
     </section>
   );
 }

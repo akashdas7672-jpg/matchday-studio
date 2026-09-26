@@ -5,6 +5,7 @@ import ExportTray, { type ExportKey, type ExportReadiness } from "@/components/E
 import Pitch from "@/components/Pitch";
 import { SeasonProvider, useSeason } from "@/components/SeasonProvider";
 import SponsorsArea from "@/components/sponsors/SponsorsArea";
+import LinkPrompt from "@/components/sponsors/LinkPrompt";
 import { useGraphicSponsors } from "@/components/sponsors/useGraphicSponsors";
 import type { Snap } from "@/lib/sheet";
 import Inspector, { FIELD_ORDER, fieldValue, type Flag, type FocusRequest } from "@/components/Inspector";
@@ -81,6 +82,8 @@ function Studio() {
   const [rendered, setRendered] = useState<Record<Which, boolean>>({ result: false, story: false });
   const [fonts, setFonts] = useState({ settled: false, loaded: false });
   const [statuses, setStatuses] = useState<Partial<Record<ExportKey, string>>>({});
+  // Downloads that count for a sponsor, so their row can ask "Posted it?".
+  const [madeAssets, setMadeAssets] = useState<Partial<Record<ExportKey, string>>>({});
   const [copied, setCopied] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   // Set by "Make my post": fields the reader left blank or wants checked, and the one-line summary.
@@ -166,6 +169,7 @@ function Studio() {
     setReviewing(false);
     setGenError(null);
     setStatuses({});
+    setMadeAssets({});
     setFlags({});
     setDescribeNote(null);
     setBuildNonce(0);
@@ -347,10 +351,15 @@ function Studio() {
     const sponsorIds = kind === "caption" ? (shown.primary && typeof content === "string" && content.includes(shown.primary.name) ? [shown.primary.id] : []) : shown.sponsorIds;
     if (!clubId || !sponsorIds.length) return;
     const contentHash = await sha256Hex(typeof content === "string" ? content : await content.arrayBuffer());
+    let assetId: string | null = null;
     season.update((l) => {
       const r = recordDownload(l, { kind, contentHash, style: kind === "caption" ? "text" : layout, clubId, matchDate: b.matchDate, label: assetLabel(b), sponsorIds });
-      return r.ok && r.value.placements.length ? r.ledger : l;
+      if (!r.ok || !r.value.placements.length) return l;
+      assetId = r.value.asset.id;
+      return r.ledger;
     });
+    const made = assetId as string | null;
+    if (made) setMadeAssets((m) => ({ ...m, [key]: made }));
   };
 
   const download = (key: ExportKey) => {
@@ -548,6 +557,7 @@ function Studio() {
         onDownload={download}
         onCopyText={copyAll}
         copied={copied}
+        after={Object.fromEntries(Object.entries(madeAssets).map(([k, id]) => [k, <LinkPrompt key={id} target={{ assetId: id! }} trigger="Posted it? Paste the link" compact />]))}
       />
       {toast && (
         <div className="toast" key={toast.id} aria-hidden="true">

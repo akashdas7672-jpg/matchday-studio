@@ -79,7 +79,7 @@ export function checkLink(raw: string): LinkCheck {
     if (ok && rule.platform === "facebook" && /^\/(photo(\.php)?\/?|permalink\.php)$/.test(path)) ok = url.searchParams.has("fbid") || url.searchParams.has("story_fbid");
     if (ok && rule.platform === "facebook" && /^\/watch\/?$/.test(path)) ok = url.searchParams.has("v");
     if (ok && rule.platform === "youtube" && /^\/watch\/?$/.test(path)) ok = /^[A-Za-z0-9_-]{11}$/.test(url.searchParams.get("v") ?? "");
-    if (!ok) return { ok: false, reason: `That looks like a ${PLATFORM_NAMES[rule.platform]} page, not a single post: ${rule.hint}.` };
+    if (!ok) return { ok: false, reason: `That looks like ${/^[AEIOU]/.test(PLATFORM_NAMES[rule.platform]) ? "an" : "a"} ${PLATFORM_NAMES[rule.platform]} page, not a single post: ${rule.hint}.` };
     url.hash = "";
     return { ok: true, platform: rule.platform, url: url.toString() };
   }
