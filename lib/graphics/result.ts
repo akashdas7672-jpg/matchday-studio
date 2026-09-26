@@ -1,4 +1,5 @@
 import { RESULT_WORD, resultKind, shortDate, sponsorLine } from "../format";
+import { drawSponsorMarks, hasMarks } from "./sponsors";
 import {
   type GraphicSpec,
   type Region,
@@ -161,7 +162,10 @@ export function drawResultGraphic(ctx: CanvasRenderingContext2D, spec: GraphicSp
   ctx.fillStyle = t.navy;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  if (stripText) {
+  const marks = spec.sponsors?.feed;
+  if (hasMarks(marks)) {
+    drawSponsorMarks(ctx, marks, { text: stripText, ink: t.navy, y: stripY, h: stripH, W, margin, maxSize: 32, minSize: 20 });
+  } else if (stripText) {
     const s = fitSingleLine(ctx, stripText, { family: BODY, weight: 600, maxWidth: contentW, maxSize: 32, minSize: 20 });
     ctx.font = fontString(600, s.size, BODY);
     ctx.fillText(s.text, W / 2, stripY + stripH / 2);

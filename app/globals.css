@@ -624,6 +624,40 @@ p {
   color: var(--text);
 }
 
+.sp-logo {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+  font-size: 13px;
+}
+.sp-logo__chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  padding: 6px 10px;
+  background: var(--paper);
+  border-radius: var(--r-control);
+}
+.sp-logo__chip img {
+  max-height: 32px;
+  max-width: 120px;
+  display: block;
+}
+.sp-logo .sp-file {
+  font-size: 13px;
+}
+.sp-logo__remove {
+  color: var(--text-2);
+  font-size: 13px;
+}
+.sp-logo .error {
+  color: var(--danger);
+  font-weight: 600;
+}
+
 /* Add a deal */
 .sp-form {
   display: grid;

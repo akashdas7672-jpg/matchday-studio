@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { drawResultGraphic } from "@/lib/graphics/result";
 import { drawStoryGraphic } from "@/lib/graphics/story";
 import type { GraphicSpec } from "@/lib/graphics/common";
+import type { SponsorMarks } from "@/lib/graphics/sponsors";
 import { makeBrief } from "./helpers";
 
 /**
@@ -79,6 +80,50 @@ describe("Classic export is pixel-stable", () => {
       const { ctx, trace } = tracingContext();
       drawStoryGraphic(ctx, spec);
       expect(trace).toMatchSnapshot();
+    });
+  }
+});
+
+/* Sponsors from the season's deals. The cases above are the "one text sponsor, no logo" graphic and must never change. */
+
+const logo = (width: number, height: number) => ({ image: { width, height } as unknown as CanvasImageSource, width, height });
+const SPONSOR_CASES: Array<[string, SponsorMarks]> = [
+  ["one partner, no logos", { primaryLogo: null, partners: [{ name: "Millbrook Hardware Co.", logo: null }] }],
+  ["main logo and two partners, one with a logo", { primaryLogo: logo(300, 100), partners: [{ name: "Millbrook Hardware Co.", logo: logo(240, 80) }, { name: "Harbour Fish Bar", logo: null }] }],
+  ["main logo only", { primaryLogo: logo(200, 200), partners: [] }],
+];
+
+describe("sponsor layouts", () => {
+  for (const layout of ["classic", "scoreline"] as const) {
+    for (const [name, marks] of SPONSOR_CASES) {
+      const spec: GraphicSpec = { brief: makeBrief(), photo: null, fictional: true, layout, sponsors: { feed: marks, story: marks } };
+      it(`${layout} feed post: ${name}`, () => {
+        const { ctx, trace } = tracingContext();
+        drawResultGraphic(ctx, spec);
+        expect(trace).toMatchSnapshot();
+      });
+      it(`${layout} story: ${name}`, () => {
+        const { ctx, trace } = tracingContext();
+        drawStoryGraphic(ctx, spec);
+        expect(trace).toMatchSnapshot();
+      });
+    }
+
+    it(`${layout}: partners with no text sponsor still get a strip`, () => {
+      const { ctx, trace } = tracingContext();
+      drawStoryGraphic(ctx, { brief: makeBrief({ sponsorName: "", sponsorWording: "" }), photo: null, fictional: false, layout, sponsors: { story: SPONSOR_CASES[0][1] } });
+      expect(trace.some((l) => l.startsWith("fillText(PARTNER"))).toBe(false); // tracked, one letter at a time
+      expect(trace.some((l) => l.startsWith("fillText(Millbrook Hardware Co.,"))).toBe(true);
+    });
+
+    it(`${layout}: an empty sponsor set draws exactly what no sponsor set draws`, () => {
+      for (const draw of [drawResultGraphic, drawStoryGraphic]) {
+        const a = tracingContext();
+        const b = tracingContext();
+        draw(a.ctx, { brief: makeBrief(), photo: null, fictional: true, layout });
+        draw(b.ctx, { brief: makeBrief(), photo: null, fictional: true, layout, sponsors: { feed: { primaryLogo: null, partners: [] }, story: null } });
+        expect(b.trace).toEqual(a.trace);
+      }
     });
   }
 });

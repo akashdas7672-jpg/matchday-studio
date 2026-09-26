@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefO
 import * as Tabs from "@radix-ui/react-tabs";
 import type { GraphicSpec, Layout, Region } from "@/lib/graphics/common";
 import { RESULT_H, RESULT_W, drawResultGraphic } from "@/lib/graphics/result";
+import { marksKey } from "@/lib/graphics/sponsors";
 import { STORY_H, STORY_W, drawStoryGraphic } from "@/lib/graphics/story";
 import GraphicCanvas from "./GraphicCanvas";
 import StartScreen from "./StartScreen";
@@ -109,7 +110,7 @@ export default function Stage({
     if (zoom === "full" && viewportRef.current) viewportRef.current.scrollTo({ top: 0, left: 0 });
   }, [zoom, view]);
 
-  const drawKey = spec ? JSON.stringify(spec.brief) + "|" + (spec.photo ? "photo" : "nophoto") + "|" + spec.fictional + "|" + spec.layout : "none";
+  const drawKey = spec ? JSON.stringify(spec.brief) + "|" + (spec.photo ? "photo" : "nophoto") + "|" + spec.fictional + "|" + spec.layout + "|" + marksKey(spec.sponsors) : "none";
 
   if (empty || !spec) {
     return <StartScreen onMake={onDescribe} onFillIn={onCreate} onExample={onTryExample} demo={demo} />;

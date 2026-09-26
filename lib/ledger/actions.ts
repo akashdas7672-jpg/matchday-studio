@@ -1,6 +1,7 @@
 import { newId, type RandomBytes } from "./ids";
 import { CHANNEL_NAMES, checkLink, platformFits, PLATFORM_NAMES } from "./links";
 import type { Asset, AssetKind, Deal, Deliverable, Evidence, Ledger, Placement } from "./schema";
+import { LogoSchema } from "./schema";
 import { deliverablesFor, placementState } from "./status";
 
 /**
@@ -218,4 +219,16 @@ export function startDeal(l: Ledger, input: NewDeal, clock: Clock = systemClock)
   if (input.wording.trim() && !sponsor.value.wording) next = { ...next, sponsors: next.sponsors.map((s) => (s.id === sponsor.value.id ? { ...s, wording: input.wording.trim() } : s)) };
   const title = input.title.trim() || `${sponsor.value.name} ${input.termStart.slice(0, 4)}${input.termEnd.slice(0, 4) !== input.termStart.slice(0, 4) ? `/${input.termEnd.slice(2, 4)}` : ""}`;
   return addDeal(next, { sponsorId: sponsor.value.id, orgId, title, termStart: input.termStart, termEnd: input.termEnd, valuePence: input.valuePence, primary: input.primary, contract: input.contract, result: null }, clock);
+}
+
+/** A sponsor's logo for graphics (null removes it). Stored with the season as a small image. */
+export function setSponsorLogo(l: Ledger, sponsorId: string, logo: Ledger["sponsors"][number]["logo"]): Result<Ledger["sponsors"][number]> {
+  const sponsor = l.sponsors.find((s) => s.id === sponsorId);
+  if (!sponsor) return { ok: false, error: "That sponsor isn't in the season." };
+  if (logo) {
+    const check = LogoSchema.safeParse(logo);
+    if (!check.success) return { ok: false, error: check.error.issues[0]?.message ?? "That logo can't be used." };
+  }
+  const next = { ...sponsor, logo };
+  return { ok: true, ledger: { ...l, sponsors: l.sponsors.map((s) => (s.id === sponsorId ? next : s)) }, value: next };
 }

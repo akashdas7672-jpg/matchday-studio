@@ -1,4 +1,5 @@
 import { RESULT_WORD, friendlyTime, resultKind, shortDate, sponsorLine } from "../format";
+import { drawSponsorMarks, hasMarks, type SponsorMarks } from "./sponsors";
 import type { Brief } from "../schemas";
 import {
   type AnimPiece,
@@ -193,15 +194,17 @@ function drawNext(ctx: CanvasRenderingContext2D, spec: GraphicSpec, t: Theme, ma
   ctx.fillText(venue.text, textX, top + h / 2 + 30);
 }
 
-function drawSponsorStrip(ctx: CanvasRenderingContext2D, t: Theme, brief: Brief, stripY: number, stripH: number, margin: number, fallback: boolean) {
+function drawSponsorStrip(ctx: CanvasRenderingContext2D, t: Theme, brief: Brief, stripY: number, stripH: number, margin: number, fallback: boolean, marks: SponsorMarks | null | undefined) {
   const text = sponsorLine(brief);
-  if (!text && !fallback) return;
+  if (!text && !fallback && !hasMarks(marks)) return;
   ctx.fillStyle = t.paper;
   ctx.fillRect(0, stripY, W, stripH);
   ctx.fillStyle = t.navy;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  if (text) {
+  if (hasMarks(marks)) {
+    drawSponsorMarks(ctx, marks, { text, ink: t.navy, y: stripY, h: stripH, W, margin, maxSize: 30, minSize: 18 });
+  } else if (text) {
     const s = fitSingleLine(ctx, text, { family: BODY, weight: 600, maxWidth: W - margin * 2, maxSize: 30, minSize: 18 });
     ctx.font = fontString(600, s.size, BODY);
     ctx.fillText(s.text, W / 2, stripY + stripH / 2 + 1);
@@ -259,7 +262,7 @@ export function drawScorelineResult(ctx: CanvasRenderingContext2D, spec: Graphic
   regions.push({ field: "nextFixture.opponent", label: "Edit next fixture", x: margin, y: nextTop, w: contentW, h: 128 });
   piece(spec, { layer: "next", kind: "wipe", x: margin, y: nextTop, w: contentW, h: 128 }, W, RESULT_H);
 
-  drawSponsorStrip(ctx, t, brief, stripY, stripH, margin, true);
+  drawSponsorStrip(ctx, t, brief, stripY, stripH, margin, true, spec.sponsors?.feed);
   regions.push({ field: "sponsorWording", label: "Edit sponsor", x: 0, y: stripY, w: W, h: stripH });
   if (spec.fictional) fictionalTag(ctx, t, W / 2, stripY - 64);
   ctx.restore();
@@ -309,7 +312,7 @@ export function drawScorelineStory(ctx: CanvasRenderingContext2D, spec: GraphicS
 
   const stripH = 80;
   const stripY = 1540;
-  drawSponsorStrip(ctx, t, brief, stripY, stripH, margin, false);
+  drawSponsorStrip(ctx, t, brief, stripY, stripH, margin, false, spec.sponsors?.story);
   regions.push({ field: "sponsorWording", label: "Edit sponsor", x: 0, y: stripY, w: W, h: stripH });
   if (spec.fictional) fictionalTag(ctx, t, W / 2, stripY + stripH + 40);
   ctx.restore();

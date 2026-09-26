@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ExportTray, { type ExportKey, type ExportReadiness } from "@/components/ExportTray";
 import Pitch from "@/components/Pitch";
-import { SeasonProvider } from "@/components/SeasonProvider";
+import { SeasonProvider, useSeason } from "@/components/SeasonProvider";
 import SponsorsArea from "@/components/sponsors/SponsorsArea";
+import { useGraphicSponsors } from "@/components/sponsors/useGraphicSponsors";
 import type { Snap } from "@/lib/sheet";
 import Inspector, { FIELD_ORDER, fieldValue, type Flag, type FocusRequest } from "@/components/Inspector";
 import PackEditor, { currentCopyProblems } from "@/components/PackEditor";
@@ -25,6 +26,10 @@ import { BLANK_BRIEF } from "@/lib/sample";
 import { GenerateErrorSchema, GenerateResponseSchema, PackCopySchema, describeCopyIssues, type Brief, type Pack, type PackCopy } from "@/lib/schemas";
 import { clearSession, loadExampleSession, type PhotoState, type SessionState } from "@/lib/session";
 import { generateTemplatePack } from "@/lib/templates";
+import { recordDownload } from "@/lib/ledger/actions";
+import { sha256Hex } from "@/lib/ledger/hash";
+import type { AssetKind } from "@/lib/ledger/schema";
+import { assetLabel, sponsorsOnGraphic, suggestedSponsor } from "@/lib/sponsors/onGraphics";
 
 const BLANK_JSON = JSON.stringify(toForm(BLANK_BRIEF));
 
@@ -127,7 +132,23 @@ function Studio() {
   const liveBrief = parsed.brief; // current form as a brief, if valid
   const previewBrief = useMemo<Brief>(() => liveBrief ?? draftBrief(form), [liveBrief, form]);
   const photoUsed = photo?.permissionConfirmed ? photo.image : null;
-  const spec = useMemo(() => ({ brief: previewBrief, photo: photoUsed, fictional: previewBrief.demo, layout }), [previewBrief, photoUsed, layout]);
+  // Sponsors from the season's deals: partners and logos join the strip; one text sponsor draws as it always has.
+  const season = useSeason();
+  const graphicSponsors = useGraphicSponsors(season.ledger, { clubName: previewBrief.clubName, matchDate: previewBrief.matchDate, sponsorName: previewBrief.sponsorName });
+  const spec = useMemo(
+    () => ({ brief: previewBrief, photo: photoUsed, fictional: previewBrief.demo, layout, sponsors: graphicSponsors.marks }),
+    [previewBrief, photoUsed, layout, graphicSponsors.marks],
+  );
+  // With no sponsor on the form, fill in the main sponsor whose deal covers this club and date (once; it stays editable).
+  const prefilledFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!season.ready || (form.sponsorName ?? "").trim()) return;
+    const found = suggestedSponsor(season.ledger, { clubName: form.clubName, matchDate: form.matchDate });
+    const key = `${form.clubName.trim().toLowerCase()}|${form.matchDate}`;
+    if (!found || prefilledFor.current === key) return;
+    prefilledFor.current = key;
+    setForm((f) => ((f.sponsorName ?? "").trim() ? f : { ...f, sponsorName: found.name, sponsorWording: (f.sponsorWording ?? "").trim() ? f.sponsorWording : found.wording }));
+  }, [season.ready, season.ledger, form.clubName, form.matchDate, form.sponsorName]);
   const edited = Boolean(pack && copy && JSON.stringify(copy) !== JSON.stringify(pack.copy));
   // Copy is stale when the checked facts no longer match the form, including when the form is currently incomplete.
   const stale = Boolean(pack && brief && (!liveBrief || JSON.stringify(liveBrief) !== JSON.stringify(brief)));
@@ -312,11 +333,32 @@ function Studio() {
   const copyText = () => (brief && pack && copy ? buildCopyPackText(brief, pack, copy, edited, edited ? currentCopyProblems(brief, copy) : []) : "");
   const clubSlug = slug(previewBrief.clubName);
 
+  /**
+   * Every download is recorded against the promises it counts towards (the
+   * sponsors shown, their active deals, this kind of post). Nothing is
+   * recorded when no deal covers it. Same bytes twice: recorded once.
+   */
+  const recordMade = async (key: ExportKey, content: Blob | string) => {
+    const kind: AssetKind = key === "result" ? "feed" : key === "story" ? "story" : "caption";
+    const b = previewBrief;
+    const shown = kind === "caption" ? sponsorsOnGraphic(season.ledger, { clubName: b.clubName, matchDate: b.matchDate, sponsorName: b.sponsorName }, "caption") : graphicSponsors.shown[kind];
+    const clubId = shown.clubId;
+    // A caption only names the main sponsor, so only it can count; graphics show everyone on the strip.
+    const sponsorIds = kind === "caption" ? (shown.primary && typeof content === "string" && content.includes(shown.primary.name) ? [shown.primary.id] : []) : shown.sponsorIds;
+    if (!clubId || !sponsorIds.length) return;
+    const contentHash = await sha256Hex(typeof content === "string" ? content : await content.arrayBuffer());
+    season.update((l) => {
+      const r = recordDownload(l, { kind, contentHash, style: kind === "caption" ? "text" : layout, clubId, matchDate: b.matchDate, label: assetLabel(b), sponsorIds });
+      return r.ok && r.value.placements.length ? r.ledger : l;
+    });
+  };
+
   const download = (key: ExportKey) => {
     if (key === "text") {
       const text = copyText();
       if (!text) return;
       saveBlob(new Blob([text], { type: "text/plain;charset=utf-8" }), `${clubSlug}-copy-pack.txt`);
+      void recordMade(key, text);
       setStatuses((s) => ({ ...s, text: `Downloaded at ${stamp()}` }));
       showToast("Caption and script saved");
       return;
@@ -332,6 +374,7 @@ function Studio() {
         return;
       }
       saveBlob(blob, key === "result" ? `${clubSlug}-result-1080x1350.png` : `${clubSlug}-story-1080x1920.png`);
+      void recordMade(key, blob);
       setStatuses((s) => ({ ...s, [key]: `Downloaded at ${stamp()}` }));
       showToast(key === "result" ? "Feed post image saved" : "Story image saved");
     }, "image/png");

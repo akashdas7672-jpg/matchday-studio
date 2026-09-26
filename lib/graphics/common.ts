@@ -1,5 +1,6 @@
 import type { Brief } from "../schemas";
 import { resultKind } from "../format";
+import type { SponsorMarks } from "./sponsors";
 import { PALETTE, inkOn, luminance } from "./text";
 
 export type Ctx = CanvasRenderingContext2D;
@@ -41,6 +42,11 @@ export interface GraphicSpec {
   build?: BuildProgress | null;
   /** Preview-only collector: the renderer reports where each build piece is. Never affects drawing. */
   pieces?: AnimPiece[];
+  /**
+   * Sponsors from the season's deals beyond the strip's text line (partners,
+   * logos), per graphic. Omitted or empty: the strip is exactly the text line.
+   */
+  sponsors?: { feed?: SponsorMarks | null; story?: SponsorMarks | null } | null;
 }
 
 /**

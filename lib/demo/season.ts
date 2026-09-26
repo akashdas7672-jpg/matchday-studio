@@ -1,10 +1,11 @@
 import { suggestPromises } from "../contract/suggest";
-import { addOrganisation, confirmDeliverables, logByHand, recordDownload, recordLink, reviewLink, setResult, setUpClub, startDeal, type Clock, type Result } from "../ledger/actions";
+import { addOrganisation, confirmDeliverables, logByHand, recordDownload, recordLink, reviewLink, setResult, setSponsorLogo, setUpClub, startDeal, type Clock, type Result } from "../ledger/actions";
 import { sha256Hex } from "../ledger/hash";
 import { seededRandom } from "../ledger/ids";
 import { emptyLedger, type Ledger } from "../ledger/schema";
 import { sponsorsFor } from "../ledger/status";
 import { DEMO_CONTRACT, DEMO_CONTRACT_NAME, DEMO_LEAGUE_TERMS, DEMO_LEAGUE_TERMS_NAME } from "./contract";
+import { MILLBROOK_MARK_PNG } from "./millbrookMark";
 
 /**
  * The example season. FICTIONAL: Riverside Athletic, the Riverside &
@@ -110,6 +111,7 @@ export async function buildDemoSeason(): Promise<Ledger> {
     startDeal(l, { sponsorName: "Millbrook Hardware Co.", wording: "", covers: "league", title: "", termStart: "2026-08-01", termEnd: "2027-05-31", valuePence: null, primary: false, contract: { name: DEMO_LEAGUE_TERMS_NAME, text: DEMO_LEAGUE_TERMS, sha256: await sha256Hex(DEMO_LEAGUE_TERMS) } }, clock),
   );
   l = millbrook.ledger;
+  l = must(setSponsorLogo(l, millbrook.value.sponsorId, { dataUrl: MILLBROOK_MARK_PNG, alt: "Millbrook Hardware Co. logo" })).ledger;
   l = must(confirmDeliverables(l, millbrook.value.id, lines(DEMO_LEAGUE_TERMS, "2026-08-01", "2027-05-31"), clock)).ledger;
 
   const clubId = club.value.clubId;
