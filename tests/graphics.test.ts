@@ -145,7 +145,7 @@ describe("scoreline style", () => {
 });
 
 describe("build animation layers", () => {
-  const hidden = { score: 0, scorers: 0, next: 0 };
+  const hidden = { score: 0, word: 0, scorers: 0, next: 0 };
   it("hides the score, the moments and the next game until their layer builds in, in both styles", () => {
     for (const layout of ["classic", "scoreline"] as const) {
       const { ctx, texts } = mockContext();
@@ -164,7 +164,7 @@ describe("build animation layers", () => {
   it("draws everything once every layer is complete", () => {
     const a = mockContext();
     const b = mockContext();
-    drawResultGraphic(a.ctx, { brief: makeBrief(), photo: null, fictional: false, layout: "scoreline", build: { score: 1, scorers: 1, next: 1 } });
+    drawResultGraphic(a.ctx, { brief: makeBrief(), photo: null, fictional: false, layout: "scoreline", build: { score: 1, word: 1, scorers: 1, next: 1 } });
     drawResultGraphic(b.ctx, { brief: makeBrief(), photo: null, fictional: false, layout: "scoreline" });
     expect(a.texts).toEqual(b.texts);
   });

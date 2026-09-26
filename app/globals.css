@@ -592,6 +592,63 @@ p {
   border-radius: 999px;
   white-space: nowrap;
 }
+/* The build: overlays that carry each piece in, then vanish as the canvas draws the export frame. */
+.build {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  cursor: pointer;
+}
+.build[hidden] {
+  display: none;
+}
+.build__base {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.build__piece {
+  position: absolute;
+  pointer-events: none;
+  backface-visibility: hidden;
+}
+.build__piece canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.build__piece--wipe {
+  overflow: hidden;
+}
+.build__wipe {
+  width: 100%;
+  height: 100%;
+}
+.build__flash {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.build__sheen {
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: 0;
+  width: 38%;
+  opacity: 0;
+  background: linear-gradient(90deg, rgba(215, 255, 63, 0) 0%, rgba(215, 255, 63, 0.55) 42%, rgba(255, 255, 255, 0.75) 50%, rgba(215, 255, 63, 0.55) 58%, rgba(215, 255, 63, 0) 100%);
+  mix-blend-mode: screen;
+}
+.build__ring {
+  position: absolute;
+  inset: 0;
+  border: 6px solid var(--accent);
+  border-radius: 3px;
+  opacity: 0;
+}
 /* "We filled in 6 details." Slides in once the graphic has built. */
 .stage__notice {
   position: absolute;

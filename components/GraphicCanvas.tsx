@@ -2,7 +2,25 @@
 
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { ensureFonts } from "@/lib/graphics/fonts";
-import type { BuildProgress, Region } from "@/lib/graphics/common";
+import type { AnimPiece, BuildProgress, Region } from "@/lib/graphics/common";
+import { renderLayers } from "@/lib/graphics/layers";
+import { playBuild, type BuildHandle } from "@/lib/buildReveal";
+import { BUILD, DUR, reducedMotion } from "@/lib/motion";
+
+/** Run work when the main thread is idle (with a deadline), so it never lands on a frame in flight. */
+function whenIdle(fn: () => void, timeout: number): () => void {
+  if (typeof window.requestIdleCallback === "function") {
+    const id = window.requestIdleCallback(fn, { timeout });
+    return () => window.cancelIdleCallback(id);
+  }
+  const id = window.setTimeout(fn, 0);
+  return () => window.clearTimeout(id);
+}
+
+export interface DrawExtras {
+  build?: BuildProgress;
+  pieces?: AnimPiece[];
+}
 
 interface Props {
   canvasRef: RefObject<HTMLCanvasElement | null>;
@@ -11,37 +29,27 @@ interface Props {
   label: string;
   /** Stable key describing the inputs; the canvas redraws when it changes. */
   drawKey: string;
-  /** Draws the graphic. `build` is only passed while the build animation runs. */
-  draw: (ctx: CanvasRenderingContext2D, build?: BuildProgress) => Region[];
+  /** Draws the graphic. `extras` is only passed for the build animation. */
+  draw: (ctx: CanvasRenderingContext2D, extras?: DrawExtras) => Region[];
   /** Called after each full draw with the editable regions and the font state. */
   onRendered?: (regions: Region[], fontsSettled: boolean, fontsLoaded: boolean) => void;
-  /** Change this to play the build animation once (score, then scorers, then next game). */
+  /** Change this to play the build (DESIGN.md, Motion, moment 1). */
   buildNonce?: number;
-}
-
-/** When each layer starts and finishes, in ms. The whole build takes 600ms. */
-const TIMELINE: Record<keyof BuildProgress, [number, number]> = {
-  score: [0, 280],
-  scorers: [180, 440],
-  next: [340, 600],
-};
-const BUILD_MS = 600;
-const easeOut = (x: number) => 1 - Math.pow(1 - x, 3);
-
-export function buildAt(ms: number): BuildProgress {
-  const at = ([a, b]: [number, number]) => easeOut(Math.max(0, Math.min(1, (ms - a) / (b - a))));
-  return { score: at(TIMELINE.score), scorers: at(TIMELINE.scorers), next: at(TIMELINE.next) };
+  /** A hidden canvas during a build: its first draw waits for idle time instead of competing with the reveal. */
+  deferNonce?: number;
 }
 
 /**
  * A real <canvas> at export resolution, scaled down with CSS for preview.
  * Downloads read straight from this element, so preview and PNG match: the
- * build animation only ever runs before the final, full draw.
+ * build plays in overlays and always ends with the full, normal draw.
  */
-export default function GraphicCanvas({ canvasRef, width, height, label, drawKey, draw, onRendered, buildNonce = 0 }: Props) {
+export default function GraphicCanvas({ canvasRef, width, height, label, drawKey, draw, onRendered, buildNonce = 0, deferNonce = 0 }: Props) {
   const [fonts, setFonts] = useState<{ settled: boolean; loaded: boolean }>({ settled: false, loaded: false });
-  const latest = useRef({ draw, onRendered, fonts });
-  latest.current = { draw, onRendered, fonts };
+  const latest = useRef({ draw, onRendered, fonts, drawKey });
+  latest.current = { draw, onRendered, fonts, drawKey };
+  const deferred = useRef(0);
+  const overlayRef = useRef<HTMLDivElement | null>(null);
   const animating = useRef(false);
   const played = useRef(0);
 
@@ -55,53 +63,69 @@ export default function GraphicCanvas({ canvasRef, width, height, label, drawKey
     };
   }, []);
 
+  /** Everything a full draw depends on. */
+  const frameKey = () => `${latest.current.drawKey}|${latest.current.fonts.loaded}`;
+
+  /** The key of what the real canvas currently shows. */
+  const drawnKey = useRef("");
   const drawFull = () => {
     const ctx = canvasRef.current?.getContext("2d");
     if (!ctx) return;
     const { draw: d, onRendered: done, fonts: f } = latest.current;
     const regions = d(ctx); // draw first: an optional call would skip evaluating its arguments
+    drawnKey.current = frameKey();
     done?.(regions, f.settled, f.loaded);
   };
 
-  // Build animation. Declared before the normal draw so the first frame isn't overwritten.
+  // The build. Declared before the normal draw so the stand-in is up before that draw is deferred.
   useEffect(() => {
     if (!buildNonce || played.current === buildNonce) return;
     played.current = buildNonce;
-    const ctx = canvasRef.current?.getContext("2d");
-    if (!ctx || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const host = overlayRef.current;
+    if (!host || reducedMotion()) return;
     animating.current = true;
-    let frame = 0;
-    const start = performance.now();
-    const tick = (now: number) => {
-      const ms = now - start;
-      if (ms >= BUILD_MS) {
+    const images = renderLayers((ctx, pieces) => void latest.current.draw(ctx, { pieces }), width, height);
+    let handle: BuildHandle | null = playBuild({
+      host,
+      ...images,
+      width,
+      height,
+      onDone: () => {
         animating.current = false;
-        drawFull();
-        return;
-      }
-      latest.current.draw(ctx, buildAt(ms));
-      frame = requestAnimationFrame(tick);
-    };
-    latest.current.draw(ctx, buildAt(0));
-    frame = requestAnimationFrame(tick);
+        handle = null;
+        // Normally the export draw already happened underneath, in idle time.
+        if (drawnKey.current !== frameKey()) drawFull();
+      },
+    });
     return () => {
-      cancelAnimationFrame(frame);
-      if (animating.current) {
-        // Interrupted (unmount, or React re-running effects): finish the graphic, and let a re-run play it again.
-        animating.current = false;
-        played.current = 0;
-        drawFull();
-      }
+      if (!handle) return;
+      // Interrupted (unmount, or React re-running effects): let a re-run play it again.
+      handle.cancel();
+      animating.current = false;
+      played.current = 0;
+      if (drawnKey.current !== frameKey()) drawFull();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [buildNonce, canvasRef]);
 
   useEffect(() => {
-    if (animating.current) return; // the animation ends with a full draw
+    // During a build the real canvas is covered by the stand-in: draw it when the main thread is idle.
+    if (animating.current) return whenIdle(drawFull, BUILD.total - DUR.base);
+    if (deferNonce && deferred.current !== deferNonce) {
+      return whenIdle(() => {
+        deferred.current = deferNonce;
+        drawFull();
+      }, BUILD.total + DUR.hero);
+    }
     drawFull();
     // drawKey captures every input; draw/onRendered are read from a ref.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [drawKey, fonts, canvasRef]);
 
-  return <canvas ref={canvasRef} width={width} height={height} role="img" aria-label={label} />;
+  return (
+    <>
+      <canvas ref={canvasRef} width={width} height={height} role="img" aria-label={label} />
+      <div ref={overlayRef} className="build" hidden aria-hidden="true" title="Click to skip" />
+    </>
+  );
 }

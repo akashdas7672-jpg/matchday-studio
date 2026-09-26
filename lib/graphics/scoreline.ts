@@ -1,6 +1,7 @@
 import { RESULT_WORD, friendlyTime, resultKind, shortDate, sponsorLine } from "../format";
 import type { Brief } from "../schemas";
 import {
+  type AnimPiece,
   type GraphicSpec,
   type Region,
   type Theme,
@@ -9,6 +10,7 @@ import {
   fictionalTag,
   hexWithAlpha,
   layer,
+  piece,
   roundRect,
   themeFor,
 } from "./common";
@@ -39,7 +41,7 @@ function fixtureText(brief: Brief): string {
 }
 
 /** Header line, giant result word and the venue set against it. */
-function drawHead(ctx: CanvasRenderingContext2D, spec: GraphicSpec, t: Theme, margin: number, headY: number, wordY: number, wordSize: number, regions: Region[]) {
+function drawHead(ctx: CanvasRenderingContext2D, spec: GraphicSpec, t: Theme, H: number, margin: number, headY: number, wordY: number, wordSize: number, regions: Region[]) {
   const { brief } = spec;
   const contentW = W - margin * 2;
   ctx.textBaseline = "alphabetic";
@@ -51,12 +53,13 @@ function drawHead(ctx: CanvasRenderingContext2D, spec: GraphicSpec, t: Theme, ma
   const word = RESULT_WORD[resultKind(brief.clubScore, brief.opponentScore)];
   ctx.font = fontString(900, wordSize, DISPLAY);
   const wordW = ctx.measureText(word).width;
-  layer(ctx, spec.build, "score", () => {
+  layer(ctx, spec.build, "word", () => {
     ctx.font = fontString(900, wordSize, DISPLAY);
     ctx.fillStyle = t.accentOnPrimary;
     ctx.textAlign = "left";
     ctx.fillText(word, margin - wordSize * 0.03, wordY);
   });
+  piece(spec, { layer: "word", kind: "slam", origin: "left", x: margin - wordSize * 0.03 - 10, y: wordY - wordSize * 0.82, w: wordW + 20, h: wordSize * 0.92 }, W, H);
 
   const venue = fitSingleLine(ctx, brief.venue, { family: BODY, weight: 500, maxWidth: Math.max(160, contentW - wordW - 48), maxSize: 26, minSize: 18 });
   ctx.font = fontString(500, venue.size, BODY);
@@ -78,7 +81,7 @@ function drawNameLeft(ctx: CanvasRenderingContext2D, fit: NameFit, x: number, to
 }
 
 /** Two scoreboard rows: name on the left, score block on the right. */
-function drawRows(ctx: CanvasRenderingContext2D, spec: GraphicSpec, t: Theme, rows: Rows, regions: Region[]) {
+function drawRows(ctx: CanvasRenderingContext2D, spec: GraphicSpec, t: Theme, H: number, rows: Rows, regions: Region[]) {
   const { brief } = spec;
   const { top, rowH, gap, margin } = rows;
   const contentW = W - margin * 2;
@@ -116,13 +119,34 @@ function drawRows(ctx: CanvasRenderingContext2D, spec: GraphicSpec, t: Theme, ro
       ctx.textAlign = "left";
     });
     regions.push({ field: team.scoreField, label: "Edit score", x: bx, y, w: block, h: block });
+    piece(spec, { layer: "score", kind: "flip", x: bx, y, w: block, h: block }, W, H);
   });
 }
 
-/** A short accent rule and a wrapped line of text: one match moment. */
-function drawMoment(ctx: CanvasRenderingContext2D, t: Theme, text: string, x: number, top: number, maxWidth: number, maxLines: number, size: [number, number], marker?: string): number {
+type PieceRect = Pick<AnimPiece, "x" | "y" | "w" | "h">;
+
+/**
+ * A short accent rule and a wrapped line of text: one match moment. With
+ * `onItem`, reports the rule and each list item ("Scorers:", "Sam (2),",
+ * "Priya.") as separate rectangles so they can arrive one by one.
+ */
+function drawMoment(ctx: CanvasRenderingContext2D, t: Theme, text: string, x: number, top: number, maxWidth: number, maxLines: number, size: [number, number], marker?: string, onItem?: (r: PieceRect) => void): number {
   const para = fitParagraph(ctx, text, { family: BODY, weight: 500, maxWidth, maxLines, maxSize: size[0], minSize: size[1] });
   const lineH = para.size * 1.3;
+  if (onItem && !marker) {
+    onItem({ x: x - 32, y: top, w: 16, h: lineH * para.lines.length });
+    ctx.font = fontString(500, para.size, BODY);
+    para.lines.forEach((line, li) => {
+      const baseline = top + para.size * 0.95 + li * lineH;
+      // Items end after ": " or ", " so a label and each name arrive separately.
+      const cuts = [0, ...[...line.matchAll(/(?::|,) /g)].map((m) => (m.index ?? 0) + m[0].length), line.length].filter((c, i, a) => a.indexOf(c) === i);
+      for (let k = 0; k < cuts.length - 1; k++) {
+        const from = x + ctx.measureText(line.slice(0, cuts[k])).width;
+        const to = k === cuts.length - 2 ? x + ctx.measureText(line).width + para.size * 0.3 : x + ctx.measureText(line.slice(0, cuts[k + 1])).width;
+        onItem({ x: from, y: baseline - para.size * 1.05, w: to - from, h: para.size * 1.4 });
+      }
+    });
+  }
   if (marker) {
     ctx.font = fontString(900, 44, DISPLAY);
     ctx.fillStyle = t.accentOnPrimary;
@@ -221,17 +245,19 @@ export function drawScorelineResult(ctx: CanvasRenderingContext2D, spec: Graphic
     ctx.fillRect(0, 0, W, 14);
   }
 
-  drawHead(ctx, spec, t, margin, 96, 300, 200, regions);
-  drawRows(ctx, spec, t, { top: 340, rowH: 216, gap: 16, margin }, regions);
+  drawHead(ctx, spec, t, RESULT_H, margin, 96, 300, 200, regions);
+  drawRows(ctx, spec, t, RESULT_H, { top: 340, rowH: 216, gap: 16, margin }, regions);
 
   // First moment (after "Make my post" this is the scorers line).
   const momentTop = 830;
-  layer(ctx, spec.build, "scorers", () => drawMoment(ctx, t, brief.notes[0], margin + 28, momentTop, contentW - 28, 2, [32, 22]));
+  const onItem = spec.pieces ? (r: PieceRect) => piece(spec, { layer: "scorers", kind: "slide", ...r }, W, RESULT_H) : undefined;
+  layer(ctx, spec.build, "scorers", () => drawMoment(ctx, t, brief.notes[0], margin + 28, momentTop, contentW - 28, 2, [32, 22], undefined, onItem));
   regions.push({ field: "notes.0", label: "Edit note 1", x: margin, y: momentTop - 8, w: contentW, h: 100 });
 
   const nextTop = 960;
   layer(ctx, spec.build, "next", () => drawNext(ctx, spec, t, margin, nextTop, 128));
   regions.push({ field: "nextFixture.opponent", label: "Edit next fixture", x: margin, y: nextTop, w: contentW, h: 128 });
+  piece(spec, { layer: "next", kind: "wipe", x: margin, y: nextTop, w: contentW, h: 128 }, W, RESULT_H);
 
   drawSponsorStrip(ctx, t, brief, stripY, stripH, margin, true);
   regions.push({ field: "sponsorWording", label: "Edit sponsor", x: 0, y: stripY, w: W, h: stripH });
@@ -258,8 +284,8 @@ export function drawScorelineStory(ctx: CanvasRenderingContext2D, spec: GraphicS
   }
 
   // Everything critical sits inside the story safe area (250–1620).
-  drawHead(ctx, spec, t, margin, 300, 500, 220, regions);
-  drawRows(ctx, spec, t, { top: 540, rowH: 224, gap: 16, margin }, regions);
+  drawHead(ctx, spec, t, STORY_H, margin, 300, 500, 220, regions);
+  drawRows(ctx, spec, t, STORY_H, { top: 540, rowH: 224, gap: 16, margin }, regions);
 
   // All three moments, numbered. Heights are measured first so a hidden layer never shifts the rest.
   const x = margin + 56;
@@ -274,10 +300,12 @@ export function drawScorelineStory(ctx: CanvasRenderingContext2D, spec: GraphicS
     brief.notes.forEach((note, i) => drawMoment(ctx, t, note, x, tops[i], maxWidth, 2, [34, 22], String(i + 1)));
   });
   brief.notes.forEach((_, i) => regions.push({ field: `notes.${i}`, label: `Edit note ${i + 1}`, x: margin, y: tops[i] - 6, w: contentW, h: (tops[i + 1] ?? y) - tops[i] }));
+  brief.notes.forEach((_, i) => piece(spec, { layer: "scorers", kind: "slide", x: x - 62, y: tops[i] - 6, w: W - margin - x + 70, h: (tops[i + 1] ?? y) - tops[i] - 22 + 16 }, W, STORY_H));
 
   const nextTop = Math.max(y + 8, 1380);
   layer(ctx, spec.build, "next", () => drawNext(ctx, spec, t, margin, nextTop, 124));
   regions.push({ field: "nextFixture.opponent", label: "Edit next fixture", x: margin, y: nextTop, w: contentW, h: 124 });
+  piece(spec, { layer: "next", kind: "wipe", x: margin, y: nextTop, w: contentW, h: 124 }, W, STORY_H);
 
   const stripH = 80;
   const stripY = 1540;

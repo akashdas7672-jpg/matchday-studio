@@ -7,9 +7,11 @@ import {
   fictionalTag,
   hexWithAlpha,
   layer,
+  piece,
   roundRect,
   themeFor,
 } from "./common";
+import { scorePieces } from "./result";
 import { drawScorelineStory } from "./scoreline";
 import { BODY, DISPLAY, fitName, fitParagraph, fitSingleLine, fontString, inkOn, type NameFit } from "./text";
 
@@ -105,7 +107,9 @@ export function drawStoryGraphic(ctx: CanvasRenderingContext2D, spec: GraphicSpe
   const chipW = ctx.measureText(word).width + 56;
   const chipH = 56;
   const chipY = oppY + 34 + (opp.lines.length > 1 ? opp.height - opp.size : 0);
-  layer(ctx, spec.build, "score", () => {
+  scorePieces(spec, W / 2, scoreY, score.size, score.width, W, H);
+  piece(spec, { layer: "word", kind: "slam", origin: "center", x: W / 2 - chipW / 2 - 8, y: chipY - 8, w: chipW + 16, h: chipH + 16 }, W, H);
+  layer(ctx, spec.build, "word", () => {
     ctx.fillStyle = t.chip;
     roundRect(ctx, W / 2 - chipW / 2, chipY, chipW, chipH, 6);
     ctx.fill();
@@ -155,6 +159,8 @@ export function drawStoryGraphic(ctx: CanvasRenderingContext2D, spec: GraphicSpe
     });
   });
   brief.notes.forEach((_, i) => regions.push({ field: `notes.${i}`, label: `Edit note ${i + 1}`, x: margin, y: cardsTop + i * (cardH + cardGap), w: contentW, h: cardH }));
+  piece(spec, { layer: "scorers", kind: "slide", x: margin - 6, y: notesHeadY - 36, w: contentW + 12, h: 48 }, W, H);
+  brief.notes.forEach((_, i) => piece(spec, { layer: "scorers", kind: "slide", x: margin - 6, y: cardsTop + i * (cardH + cardGap) - 4, w: contentW + 12, h: cardH + 8 }, W, H));
   y = cardsTop + brief.notes.length * (cardH + cardGap);
 
   // Next fixture.
@@ -175,6 +181,7 @@ export function drawStoryGraphic(ctx: CanvasRenderingContext2D, spec: GraphicSpe
     ctx.fillText(venue.text, margin, y + 124);
   });
   regions.push({ field: "nextFixture.opponent", label: "Edit next fixture", x: margin, y: y, w: contentW, h: 140 });
+  piece(spec, { layer: "next", kind: "wipe", x: margin - 6, y: y - 12, w: contentW + 12, h: 154 }, W, H);
 
   // Sponsor strip inside the bottom safe area.
   const stripH = 80;

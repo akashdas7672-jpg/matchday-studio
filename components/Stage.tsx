@@ -168,8 +168,9 @@ export default function Stage({
                           : `Story image with the score, three match notes and the next game for ${spec.brief.clubName}`
                       }
                       drawKey={drawKey}
-                      buildNonce={buildNonce}
-                      draw={(ctx, build) => (which === "result" ? drawResultGraphic(ctx, { ...spec, build }) : drawStoryGraphic(ctx, { ...spec, build }))}
+                      buildNonce={which === active ? buildNonce : 0}
+                      deferNonce={which === active ? 0 : buildNonce}
+                      draw={(ctx, extras) => (which === "result" ? drawResultGraphic(ctx, { ...spec, ...extras }) : drawStoryGraphic(ctx, { ...spec, ...extras }))}
                       onRendered={(r, settled, loaded) => {
                         setRegions((prev) => (JSON.stringify(prev[which]) === JSON.stringify(r) ? prev : { ...prev, [which]: r }));
                         onRendered(which, settled, loaded);

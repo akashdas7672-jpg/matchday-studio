@@ -7,6 +7,7 @@ import {
   fictionalTag,
   hexWithAlpha,
   layer,
+  piece,
   roundRect,
   themeFor,
 } from "./common";
@@ -92,7 +93,8 @@ export function drawResultGraphic(ctx: CanvasRenderingContext2D, spec: GraphicSp
     drawNameBlock(ctx, opp, W / 2, 1140 - (opp.lines.length > 1 ? 0 : 0), true);
     regions.push({ field: "opponent", label: "Edit opponent", x: margin, y: 1140 - opp.size, w: contentW, h: opp.height + 12 });
 
-    layer(ctx, spec.build, "score", () => drawChip(ctx, t.chip, t.chipInk, RESULT_WORD[kind], W / 2, 1168, 40, 58));
+    layer(ctx, spec.build, "word", () => drawChip(ctx, t.chip, t.chipInk, RESULT_WORD[kind], W / 2, 1168, 40, 58, spec));
+    scorePieces(spec, W / 2, scoreY, score.size, score.width, W, H);
     ctx.fillStyle = t.ink;
     const venue = fitSingleLine(ctx, brief.venue, { family: BODY, weight: 500, maxWidth: contentW, maxSize: 26, minSize: 18 });
     ctx.font = fontString(500, venue.size, BODY);
@@ -140,7 +142,8 @@ export function drawResultGraphic(ctx: CanvasRenderingContext2D, spec: GraphicSp
     regions.push({ field: "opponent", label: "Edit opponent", x: margin, y: 960 - opp.size, w: contentW, h: opp.height + 14 });
 
     const chipY = Math.max(1000, oppBottom + 30);
-    layer(ctx, spec.build, "score", () => drawChip(ctx, t.chip, t.chipInk, RESULT_WORD[kind], W / 2, chipY, 44, 64));
+    layer(ctx, spec.build, "word", () => drawChip(ctx, t.chip, t.chipInk, RESULT_WORD[kind], W / 2, chipY, 44, 64, spec));
+    scorePieces(spec, W / 2, scoreY, score.size, score.width, W, H);
 
     // Venue sits a fixed distance below the chip so wrapped names never collide with it.
     const venueY = chipY + 64 + 46;
@@ -193,9 +196,18 @@ function drawScoreBar(ctx: CanvasRenderingContext2D, colour: string, cx: number,
   ctx.fill();
 }
 
-function drawChip(ctx: CanvasRenderingContext2D, fill: string, ink: string, word: string, cx: number, y: number, fontSize: number, h: number) {
+/** The score's two halves flip like scoreboard tiles. */
+export function scorePieces(spec: GraphicSpec, cx: number, cy: number, size: number, width: number, W: number, H: number) {
+  const half = width / 2 + 24;
+  const top = cy - size * 0.56;
+  piece(spec, { layer: "score", kind: "flip", x: cx - half, y: top, w: half, h: size * 1.12 }, W, H);
+  piece(spec, { layer: "score", kind: "flip", x: cx, y: top, w: half, h: size * 1.12 }, W, H);
+}
+
+function drawChip(ctx: CanvasRenderingContext2D, fill: string, ink: string, word: string, cx: number, y: number, fontSize: number, h: number, spec?: GraphicSpec) {
   ctx.font = fontString(800, fontSize, DISPLAY);
   const w = ctx.measureText(word).width + 64;
+  if (spec) piece(spec, { layer: "word", kind: "slam", origin: "center", x: cx - w / 2 - 8, y: y - 8, w: w + 16, h: h + 16 }, RESULT_W, RESULT_H);
   ctx.fillStyle = fill;
   roundRect(ctx, cx - w / 2, y, w, h, 6);
   ctx.fill();

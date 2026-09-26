@@ -8,8 +8,23 @@ export type Ctx = CanvasRenderingContext2D;
 export type Layout = "classic" | "scoreline";
 
 /** The parts of a graphic that "build" in after Make my post, in order. */
-export type BuildLayer = "score" | "scorers" | "next";
+export type BuildLayer = "score" | "word" | "scorers" | "next";
 export type BuildProgress = Record<BuildLayer, number>;
+
+/** How a piece of a build layer arrives (see the Motion section of DESIGN.md). */
+export type PieceKind = "flip" | "slam" | "slide" | "wipe";
+
+/** A rectangle (canvas px) of one build layer that animates as a unit. */
+export interface AnimPiece {
+  layer: BuildLayer;
+  kind: PieceKind;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** Where a slam scales from. */
+  origin?: "left" | "center";
+}
 
 export interface GraphicSpec {
   brief: Brief;
@@ -20,26 +35,40 @@ export interface GraphicSpec {
   /** Composition family. Defaults to classic. */
   layout?: Layout;
   /**
-   * Preview-only build animation: 0 hides a layer, 1 draws it normally.
-   * Omitted (always, for exports) means every layer is drawn in full.
+   * Preview-only: a layer at 0 is not drawn (the build's base image).
+   * Omitted (always, for exports) means every layer is drawn.
    */
   build?: BuildProgress | null;
+  /** Preview-only collector: the renderer reports where each build piece is. Never affects drawing. */
+  pieces?: AnimPiece[];
 }
 
 /**
- * Draw one build layer. At full progress (and whenever no build is running)
- * this is exactly `draw()`, so exported pixels never depend on the animation.
- * Part-way through, the layer fades in and rises into place.
+ * Set on a multiplexing context (lib/graphics/layers.ts) so each build layer
+ * can be painted onto its own canvas in a single pass.
+ */
+export const LAYER_HOOK = Symbol.for("matchday.buildLayer");
+
+/**
+ * Draw one build layer. Without a build this is exactly `draw()`, so exported
+ * pixels never depend on the animation.
  */
 export function layer(ctx: Ctx, build: BuildProgress | null | undefined, key: BuildLayer, draw: () => void) {
-  const p = build ? Math.max(0, Math.min(1, build[key])) : 1;
-  if (p >= 1) return draw();
-  if (p <= 0) return;
-  ctx.save();
-  ctx.globalAlpha = p;
-  ctx.translate(0, Math.round((1 - p) * 36));
+  if (build && !(build[key] > 0)) return;
+  const hook = (ctx as unknown as Record<symbol, unknown>)[LAYER_HOOK];
+  if (typeof hook === "function") hook(key);
   draw();
-  ctx.restore();
+  if (typeof hook === "function") hook(null);
+}
+
+/** Report a build piece, clamped to the canvas. A no-op unless a collector is present. */
+export function piece(spec: GraphicSpec, p: AnimPiece, W: number, H: number) {
+  if (!spec.pieces) return;
+  const x = Math.max(0, Math.floor(p.x));
+  const y = Math.max(0, Math.floor(p.y));
+  const w = Math.min(W, Math.ceil(p.x + p.w)) - x;
+  const h = Math.min(H, Math.ceil(p.y + p.h)) - y;
+  if (w > 0 && h > 0) spec.pieces.push({ ...p, x, y, w, h });
 }
 
 /** An editable area of the artwork, in canvas pixels, mapped to an inspector field. */
