@@ -1,7 +1,7 @@
 import { newId, type RandomBytes } from "./ids";
 import { CHANNEL_NAMES, checkLink, platformFits, PLATFORM_NAMES } from "./links";
 import type { Asset, AssetKind, Deal, Deliverable, Evidence, Ledger, Placement } from "./schema";
-import { LogoSchema } from "./schema";
+import { LogoSchema, ResultSchema } from "./schema";
 import { deliverablesFor, placementState } from "./status";
 
 /**
@@ -247,4 +247,20 @@ export function reopenLink(l: Ledger, evidenceId: string): Result<Evidence[]> {
   const group = new Set(l.evidence.filter((e) => e.url === target.url && assetOf(e) === assetOf(target) && e.review.status === target.review.status && e.review.status !== "pending" && e.review.at === at).map((e) => e.id));
   const evidence = l.evidence.map((e) => (group.has(e.id) ? { ...e, review: { status: "pending" as const } } : e));
   return { ok: true, ledger: { ...l, evidence }, value: evidence.filter((e) => group.has(e.id)) };
+}
+
+/** The deal's one measured result, entered by the club with its source (null removes it). */
+export function saveResult(l: Ledger, dealId: string, result: Deal["result"]): Result<Deal> {
+  const deal = l.deals.find((d) => d.id === dealId);
+  if (!deal) return { ok: false, error: "That deal isn't in the season." };
+  if (result) {
+    const check = ResultSchema.safeParse(result);
+    if (!check.success) {
+      const field = String(check.error.issues[0]?.path[0] ?? "");
+      const words: Record<string, string> = { label: "Say what was measured.", value: "The result needs to be a number, 0 or more.", unit: "Say what the number counts, like “redemptions”.", source: "Say where the number came from, so the sponsor can trust it.", recordedAt: "Add the date it was recorded." };
+      return { ok: false, error: words[field] ?? "That result can't be saved." };
+    }
+  }
+  const next = { ...deal, result };
+  return { ok: true, ledger: setResult(l, dealId, result), value: next };
 }

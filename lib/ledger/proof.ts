@@ -50,6 +50,8 @@ export function toProofDataset(l: Ledger, sponsorId: string, opts: ProofOptions)
     for (const e of links) {
       const ref = `L${linkRef.size + 1}`;
       linkRef.set(e.id, ref);
+      // As of the report date: a decision made after it hadn't happened yet, so the link was still waiting.
+      const decided = e.review.status !== "pending" && e.review.at <= `${opts.asOf}T23:59:59.999Z` ? e.review : null;
       rows.push({
         evidence_id: ref,
         commitment_id: promiseRef.get(d.id)!,
@@ -57,9 +59,9 @@ export function toProofDataset(l: Ledger, sponsorId: string, opts: ProofOptions)
         quantity: 1,
         unit: d.unit,
         source_reference: e.url,
-        status: e.review.status === "confirmed" ? "verified" : e.review.status === "rejected" ? "rejected" : "unverified",
-        reviewer_note: e.review.status === "pending" ? undefined : [e.review.by && `Checked by ${e.review.by}`, e.review.note].filter(Boolean).join(". "),
-        reviewed_at: e.review.status === "pending" ? undefined : e.review.at,
+        status: decided?.status === "confirmed" ? "verified" : decided?.status === "rejected" ? "rejected" : "unverified",
+        reviewer_note: decided ? [decided.by && `Checked by ${decided.by}`, decided.note].filter(Boolean).join(". ") : undefined,
+        reviewed_at: decided ? decided.at : undefined,
       });
     }
   }

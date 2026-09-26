@@ -908,6 +908,84 @@ p {
   overflow-wrap: anywhere;
 }
 
+/* Share the report */
+.sp-deal-view__share {
+  display: flex;
+}
+.sp-report__controls {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.sp-report__asof {
+  margin: 0;
+  width: 200px;
+}
+.sp-report__actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sp-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 12px;
+  font-size: 14px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.sp-result__label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.sp-result--open {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 16px;
+  padding: 16px;
+  background: var(--surface-2);
+  border-radius: var(--r-panel);
+  border: 0;
+}
+.sp-result__wide {
+  grid-column: span 2;
+}
+.sp-result__actions {
+  display: flex;
+  gap: 8px;
+}
+.sp-result--open .field {
+  margin-bottom: 10px;
+}
+.sp-ai {
+  display: grid;
+  gap: 8px;
+}
+.sp-ai__text {
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--line-strong);
+  color: var(--text-2);
+  font-size: 14px;
+}
+.sp-report__preview {
+  border-radius: var(--r-panel);
+  overflow: hidden;
+  background: #f1f4f2;
+  box-shadow: 0 24px 48px -24px rgba(0, 0, 0, 0.6);
+}
+.sp-report__preview iframe {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: #f1f4f2;
+}
+
 /* Add a deal */
 .sp-form {
   display: grid;
@@ -2779,6 +2857,19 @@ details.more[open] > summary::before {
   }
   .work__actions .btn {
     min-height: 44px;
+  }
+  .sp-deal-view__share .btn,
+  .sp-report__actions .btn--primary {
+    flex: 1;
+  }
+  .sp-report__actions {
+    width: 100%;
+  }
+  .sp-report__asof {
+    width: 100%;
+  }
+  .sp-result--open {
+    grid-template-columns: 1fr 1fr;
   }
   .sp-lines__foot {
     position: sticky;

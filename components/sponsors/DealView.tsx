@@ -78,6 +78,12 @@ export default function DealView({ dealId, onGo }: { dealId: string; onGo: (s: S
         </div>
       </header>
 
+      <div className="sp-deal-view__share">
+        <button type="button" className="btn btn--primary btn--touch" onClick={() => onGo({ name: "report", dealId })} disabled={s.promises === 0}>
+          Share the report
+        </button>
+      </div>
+
       <div className="sp-tally" aria-label="So far">
         <span>
           <b className="display">{s.checked}</b> checked

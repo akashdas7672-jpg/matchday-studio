@@ -5,6 +5,7 @@ import { useSeason } from "@/components/SeasonProvider";
 import AddDeal from "./AddDeal";
 import ConfirmPromises from "./ConfirmPromises";
 import DealView from "./DealView";
+import ReportView from "./ReportView";
 import SeasonFile from "./SeasonFile";
 import SponsorsHome from "./SponsorsHome";
 
@@ -13,7 +14,7 @@ import SponsorsHome from "./SponsorsHome";
  * fill -> Share the report. One primary action per screen, plain English.
  */
 
-export type Screen = { name: "home" } | { name: "add" } | { name: "confirm"; dealId: string } | { name: "deal"; dealId: string };
+export type Screen = { name: "home" } | { name: "add" } | { name: "confirm"; dealId: string } | { name: "deal"; dealId: string } | { name: "report"; dealId: string };
 
 export default function SponsorsArea({ onMessage, clubHint }: { onMessage: (text: string) => void; clubHint: string }) {
   const { ready, ledger } = useSeason();
@@ -22,7 +23,7 @@ export default function SponsorsArea({ onMessage, clubHint }: { onMessage: (text
   const first = useRef(true);
 
   // A deal that disappears (deleted data, another tab) sends you home.
-  const dealId = screen.name === "confirm" || screen.name === "deal" ? screen.dealId : null;
+  const dealId = screen.name === "confirm" || screen.name === "deal" || screen.name === "report" ? screen.dealId : null;
   const missing = dealId !== null && ready && !ledger.deals.some((d) => d.id === dealId);
   useEffect(() => {
     if (missing) setScreen({ name: "home" });
@@ -56,6 +57,9 @@ export default function SponsorsArea({ onMessage, clubHint }: { onMessage: (text
           />
         )}
         {screen.name === "deal" && !missing && <DealView dealId={screen.dealId} onGo={go} />}
+        {screen.name === "report" && !missing && (
+          <ReportView sponsorId={ledger.deals.find((d) => d.id === screen.dealId)!.sponsorId} onBack={() => go({ name: "deal", dealId: screen.dealId })} />
+        )}
         {screen.name === "home" && <SeasonFile onMessage={onMessage} />}
       </div>
     </main>
