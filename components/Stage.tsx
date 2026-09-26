@@ -36,6 +36,8 @@ interface Props {
   buildNonce: number;
   /** Wait this long before building (while the frame morphs in from the start screen). */
   buildDelay?: number;
+  /** /?demo=1 on the start screen. */
+  demo?: boolean;
   children?: ReactNode;
 }
 
@@ -73,6 +75,7 @@ export default function Stage({
   onLayout,
   buildNonce,
   buildDelay = 0,
+  demo = false,
   children,
 }: Props) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
@@ -109,7 +112,7 @@ export default function Stage({
   const drawKey = spec ? JSON.stringify(spec.brief) + "|" + (spec.photo ? "photo" : "nophoto") + "|" + spec.fictional + "|" + spec.layout : "none";
 
   if (empty || !spec) {
-    return <StartScreen onMake={onDescribe} onFillIn={onCreate} onExample={onTryExample} />;
+    return <StartScreen onMake={onDescribe} onFillIn={onCreate} onExample={onTryExample} demo={demo} />;
   }
 
   return (

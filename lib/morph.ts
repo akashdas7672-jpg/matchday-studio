@@ -15,7 +15,7 @@ import { DUR, EASE, reducedMotion } from "./motion";
 export type MorphKind = "stage" | "style" | "view";
 
 type ViewTransitionDocument = Document & {
-  startViewTransition?: (update: () => void) => { finished: Promise<void>; ready: Promise<void> };
+  startViewTransition?: (update: () => void) => { finished: Promise<void>; ready: Promise<void>; updateCallbackDone: Promise<void> };
 };
 
 /** The element that carries the graphic across screens: the start example, then the stage frame. */
@@ -36,9 +36,13 @@ export function morph(kind: MorphKind, update: () => void): boolean {
   if (doc.startViewTransition) {
     root.dataset.vt = kind;
     const transition = doc.startViewTransition(() => flushSync(update));
-    transition.finished.finally(() => {
-      if (root.dataset.vt === kind) delete root.dataset.vt;
-    });
+    // A transition can be skipped (another one starts, or the tab is hidden); the update still happens.
+    transition.ready.catch(() => undefined);
+    transition.finished
+      .catch(() => undefined)
+      .finally(() => {
+        if (root.dataset.vt === kind) delete root.dataset.vt;
+      });
     return true;
   }
   return fallback(kind, update);

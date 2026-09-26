@@ -80,9 +80,12 @@ export default function Page() {
       .catch(() => setLiveStatus({ liveConfigured: false, model: "unknown" }));
   }, []);
 
+  // Demo mode for recording the demo video: /?demo=1 types the example and presses Make my post.
+  const [demo, setDemo] = useState(false);
   // Deep links for demos and recordings: ?example=1 loads the fictional match, ?view=story opens the story.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    if (params.get("demo") === "1") setDemo(true);
     if (params.get("example") === "1") {
       applySession(loadExampleSession(currentSession()));
       setStarted(true);
@@ -383,6 +386,7 @@ export default function Page() {
           onCreate={createMine}
           onDescribe={(club, text) => morph("stage", () => describeMatch(club, text))}
           buildDelay={buildDelay}
+          demo={demo}
           isDraft={!liveBrief}
           notice={Object.keys(flags).length ? describeNote : null}
           layout={layout}

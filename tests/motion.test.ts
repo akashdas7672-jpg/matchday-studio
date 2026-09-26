@@ -64,3 +64,17 @@ describe("motion tokens", () => {
     expect(BUILD.next.at + BUILD.next.dur).toBeLessThanOrEqual(BUILD.total);
   });
 });
+
+describe("demo mode typing", () => {
+  it("types at a human pace, unevenly, with a beat after punctuation, identically every time", async () => {
+    const { typingDelays, TYPING } = await import("@/lib/motion");
+    const text = "We drew 2–2 with Oakfield. Sam and Priya scored.";
+    const a = typingDelays(text);
+    expect(a).toEqual(typingDelays(text)); // seeded: every recording has the same timing
+    expect(new Set(a).size).toBeGreaterThan(5); // not robotic
+    const plain = a.filter((_, i) => !/[.,:;–-]/.test(text[i]));
+    expect(Math.min(...plain)).toBeGreaterThanOrEqual(TYPING.char * (1 - TYPING.jitter) - 1);
+    expect(Math.max(...plain)).toBeLessThanOrEqual(TYPING.char * (1 + TYPING.jitter) + 1);
+    expect(a[text.indexOf(".")]).toBeGreaterThanOrEqual(TYPING.punctuation);
+  });
+});

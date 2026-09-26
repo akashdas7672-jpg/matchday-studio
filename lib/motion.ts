@@ -75,6 +75,19 @@ export const EASE = {
 /** Fallback for engines without CSS `linear()` (the spring's nearest cubic-bezier). */
 export const SPRING_FALLBACK = "cubic-bezier(0.34, 1.4, 0.64, 1)";
 
+/**
+ * Demo mode typing (moment 8): about one stagger step per character, a
+ * little uneven like a real person, with a beat after punctuation and
+ * between fields. Seeded, so every recording has identical timing.
+ */
+export const TYPING = { char: STAGGER, jitter: 0.45, punctuation: DUR.fast, beat: DUR.base, seed: 7 } as const;
+
+export function typingDelays(text: string): number[] {
+  let seed: number = TYPING.seed;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  return [...text].map((ch) => Math.round(TYPING.char * (1 - TYPING.jitter + 2 * TYPING.jitter * rand())) + (/[.,:;–-]/.test(ch) ? TYPING.punctuation : 0));
+}
+
 /** The spring easing if the engine supports `linear()`, else its fallback. */
 export function springOrFallback(easing: string = EASE.spring): string {
   if (typeof CSS !== "undefined" && CSS.supports?.("transition-timing-function", "linear(0, 1)")) return easing;

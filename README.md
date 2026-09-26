@@ -62,6 +62,7 @@ The key is read on the server only ([lib/anthropic.ts](lib/anthropic.ts)). It is
 - **Download** dialog: feed image, story image, text file, copy text. A status line appears only while images are getting ready or fonts failed. Each download stamps a "Downloaded at" check on its row, and a toast confirms it.
 - **Phones** (< 900px): the graphic fills the screen; a sticky bottom bar holds **Edit details** and the one primary button; the form is a bottom sheet (handle, backdrop, Escape or Done to close, 48px targets); Start over sits at the bottom of the form.
 - Deep links for recordings: `/?example=1` loads the fictional match; `&view=story` or `&view=copy` opens that tab.
+- **Demo mode** for recording the demo video: `/?demo=1` waits for the floodlights, types "Riverside Athletic" and "We drew 2–2 with Oakfield. Sam and Priya scored. Next game Saturday at home vs Hillside." at a human pace (seeded, so every take has the same timing), then presses Make my post. Any real key or tap stops it; with reduced motion the fields fill at once. The build finishes about 13 seconds after load.
 
 App colours come from the "Floodlit" palette in [DESIGN.md](DESIGN.md): a night-time pitch for the workspace, paper for the facts and the text, one volt accent. Image colours are the club's own and are never recoloured to match the app.
 
