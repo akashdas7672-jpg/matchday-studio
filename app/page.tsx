@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ExportTray, { type ExportKey, type ExportReadiness } from "@/components/ExportTray";
+import Pitch from "@/components/Pitch";
 import Inspector, { FIELD_ORDER, fieldValue, type Flag, type FocusRequest } from "@/components/Inspector";
 import PackEditor, { currentCopyProblems } from "@/components/PackEditor";
 import ReviewPanel, { type LiveStatus, type Mode } from "@/components/ReviewPanel";
@@ -345,6 +346,8 @@ export default function Page() {
   const showReview = !pack || reviewing;
 
   return (
+    <>
+    <Pitch />
     <div className="app">
       <span className="sr-only" role="status" aria-live="polite">
         {announcement}
@@ -475,5 +478,6 @@ export default function Page() {
         </div>
       )}
     </div>
+    </>
   );
 }

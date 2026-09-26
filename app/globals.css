@@ -202,7 +202,8 @@ p {
   grid-template-rows: var(--toolbar-h) minmax(0, 1fr);
   height: 100dvh;
   overflow: hidden;
-  background: var(--night);
+  position: relative;
+  z-index: 1; /* above the pitch, which shows through the stage */
 }
 .main {
   display: grid;
@@ -460,11 +461,58 @@ p {
   grid-template-rows: var(--strip-h) minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
+}
+
+/* Moment 5: the pitch is one fixed layer behind the app, so it can warm up and drift. */
+.pitch {
+  position: fixed;
+  inset: -16px;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.pitch__stripes,
+.pitch__lights {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+.pitch__stripes {
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.024) 0 88px, transparent 88px 176px);
+  animation: pitch-up var(--dur-hero) var(--ease-out) both;
+}
+.pitch__lights {
   background:
-    radial-gradient(70% 55% at 8% -8%, rgba(214, 232, 255, 0.11), transparent 70%),
-    radial-gradient(70% 55% at 92% -8%, rgba(214, 232, 255, 0.08), transparent 70%),
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.022) 0 88px, transparent 88px 176px),
-    var(--night);
+    radial-gradient(55% 60% at 0% 0%, rgba(214, 232, 255, 0.13), transparent 70%),
+    radial-gradient(55% 60% at 100% 0%, rgba(214, 232, 255, 0.1), transparent 70%),
+    radial-gradient(80% 50% at 50% 120%, rgba(60, 120, 80, 0.16), transparent 70%);
+  animation: floodlights var(--dur-hero) var(--ease-out) both;
+}
+@keyframes pitch-up {
+  from {
+    opacity: 0;
+  }
+}
+/* Sodium lamps: a catch, a dip, then full. */
+@keyframes floodlights {
+  0% {
+    opacity: 0;
+  }
+  14% {
+    opacity: 0.6;
+  }
+  22% {
+    opacity: 0.2;
+  }
+  36% {
+    opacity: 0.8;
+  }
+  44% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 1;
+  }
 }
 .stage--empty {
   grid-template-rows: minmax(0, 1fr);
@@ -899,15 +947,6 @@ html[data-vt="view"]::view-transition-new(hero-art) {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--text-2);
-}
-/* Floodlights over the whole start screen, header included. */
-.app:has(.main--empty) {
-  background:
-    radial-gradient(55% 60% at 0% 0%, rgba(214, 232, 255, 0.13), transparent 70%),
-    radial-gradient(55% 60% at 100% 0%, rgba(214, 232, 255, 0.1), transparent 70%),
-    radial-gradient(80% 50% at 50% 120%, rgba(60, 120, 80, 0.18), transparent 70%),
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.024) 0 96px, transparent 96px 192px),
-    var(--night);
 }
 .app:has(.main--empty) .toolbar {
   position: relative;
