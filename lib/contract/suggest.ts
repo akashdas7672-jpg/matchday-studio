@@ -110,7 +110,7 @@ const RULES: Rule[] = [
   // "8 Instagram posts", "sixteen (16) Facebook posts", "4 posts on X"
   (s) => {
     const a = new RegExp(`\\b(${NUM})\\s+(?:[A-Za-z-]+\\s+){0,2}?${PLATFORM}\\s+${POSTS}\\b`, "i").exec(s);
-    const b = a ? null : new RegExp(`\\b(${NUM})\\s+(?:[A-Za-z-]+\\s+){0,2}?${POSTS}\\s+on\\s+${PLATFORM}\\b`, "i").exec(s);
+    const b = a ? null : new RegExp(`\\b(${NUM})\\s+(?:[A-Za-z-]+\\s+){0,2}?${POSTS}\\s+on\\s+(?:(?:its|their|the(?:\\s+club'?s)?)\\s+)?(?:main\\s+|official\\s+)?${PLATFORM}\\b`, "i").exec(s);
     const m = a ?? b;
     if (!m) return null;
     const platformRaw = a ? a[2] : b![3];
@@ -118,21 +118,32 @@ const RULES: Rule[] = [
     if (platformRaw.toLowerCase() === "x" && platformRaw !== "X") return null; // "6 x posts" is not the platform
     const key = platformRaw.toLowerCase();
     const { unit, counts } = unitOf(postsRaw);
-    const rate = RATE.exec(s.slice(m.index));
+    const rate = RATE.exec(s.slice(m.index)) ?? /\b(?:in\s+)?(?:each|every)\s+(?:calendar\s+)?month\b/i.exec(s.slice(m.index));
+    // A total the contract states in brackets ("one post in each calendar month of the Term (10 posts)") is the promise.
+    const total = new RegExp(`\\((\\d{1,3})\\s+${POSTS}\\)`, "i").exec(s);
     return {
-      what: `${PLATFORM_LABEL[key]} ${unit}`,
+      what: `${/\bdedicated\b/i.test(s) ? "Dedicated " : ""}${PLATFORM_LABEL[key]} ${unit}`,
       channel: PLATFORM_CHANNEL[key],
-      quantity: toNumber(m[1]),
+      quantity: total ? Number(total[1]) : toNumber(m[1]),
       unit,
       counts: PLATFORM_CHANNEL[key] === "other" ? [] : counts,
-      check: rate ? `The contract says "${rate[0]}": check the total for the whole deal.` : null,
+      check: total ? null : rate ? `The contract says "${rate[0]}": check the total for the whole deal.` : null,
     };
   },
   // "logo on all matchday graphics", "on every match-day graphic"
   (s) => {
-    const graphics = /\b(?:all|every|each)\s+(?:of\s+the\s+club'?s\s+)?(?:match[- ]?day|result|fixture|score)\s+graphics?\b/i;
+    const graphics = /\b(?:all|every|each)\s+(?:of\s+the\s+club'?s\s+)?(?:[A-Za-z'-]+\s+){0,3}?(?:full[- ]time\s+)?(?:match[- ]?day|result|fixture|score)\s+graphics?\b/i;
     if (!/\blogo\b/i.test(s) || !graphics.test(s)) return null;
-    return { what: "Logo on all matchday graphics", channel: "matchday_graphics", quantity: null, unit: "graphics", counts: ["feed", "story"], check: null };
+    // "(38 matches)": the contract counts them for you.
+    const n = /\((\d{1,3})\s+(?:matches|games|fixtures)\)/i.exec(s);
+    const feedOnly = /\bfeed\b/i.test(s) && !/\bstor(?:y|ies)\b/i.test(s);
+    return { what: /\bresult graphics?\b/i.test(s) ? "Logo on every result graphic" : "Logo on all matchday graphics", channel: "matchday_graphics", quantity: n ? Number(n[1]) : null, unit: "graphics", counts: feedOnly ? ["feed"] : ["feed", "story"], check: null };
+  },
+  // 'Every result post caption shall include the line "Full-time, presented by …"'
+  (s) => {
+    if (!/\bcaptions?\b/i.test(s) || !/\b(?:all|every|each)\b/i.test(s) || !/\b(?:include|carry|feature|mention|credit|tag)s?\b/i.test(s)) return null;
+    const line = /["“]([^"”]{3,80})["”]/.exec(s);
+    return { what: line ? `“${line[1]}” in every result caption` : "Credit in every result caption", channel: "matchday_graphics", quantity: null, unit: "captions", counts: ["caption"], check: /\b(?:tracked|tracking)\s+link\b/i.test(s) ? "The caption needs the tracked link too: check it's in each post." : null };
   },
   // "LED board at all home games", "pitchside LED advertising at 12 home matches"
   (s) => {

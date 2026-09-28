@@ -4,8 +4,8 @@ import { isoFromParts, weekdayOf } from "../dates";
  * Dates as clubs write them in results lists: "Sat 8 Aug", "8th August
  * 2026", "15/08/2026", "29.08.26", "2026-08-22", "[05/09/2026, 17:12]".
  * Day-first (UK). A date with no year takes the year the season was in
- * that month; the reader says so. A weekday that doesn't match the date is
- * flagged, not corrected.
+ * that month; the reader says so, unless a weekday on the line confirms it.
+ * A weekday that doesn't match the date is flagged, not corrected.
  */
 
 const MONTHS: Record<string, number> = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
@@ -69,7 +69,9 @@ export function readDate(text: string, seasonLabel: string): ReadDate {
   if (y === null) {
     const guess = yearForMonth(seasonLabel, mo);
     y = guess.year;
-    notes.push(guess.sure ? `No year given: read as ${y}, the season's year for that month.` : `No year given, and the month is between seasons: read as ${y}.`);
+    // A weekday that matches the season's year confirms it ("Fri 21 Aug" is 2026 in 2026/27): nothing to check.
+    const confirmed = guess.sure && weekday !== null && isoFromParts(y, mo, d) !== null && weekdayOf(isoFromParts(y, mo, d)!) === weekday;
+    if (!confirmed) notes.push(guess.sure ? `No year given: read as ${y}, the season's year for that month.` : `No year given, and the month is between seasons: read as ${y}.`);
   }
   const date = isoFromParts(y, mo, d);
   if (!date) return { date: null, raw, notes: [`“${raw}” isn't a real date.`] };

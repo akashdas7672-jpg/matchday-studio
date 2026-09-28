@@ -48,7 +48,8 @@ export type LinkCheck = { ok: true; platform: Platform; url: string } | { ok: fa
 
 const ID = "[A-Za-z0-9_-]";
 const RULES: Array<{ platform: Platform; hosts: RegExp; post: RegExp; hint: string }> = [
-  { platform: "instagram", hosts: /^(www\.)?instagram\.com$/, post: new RegExp(`^/(${ID}+/)?(p|reel|reels|tv)/${ID}{5,}/?$`), hint: "an Instagram post link looks like instagram.com/p/…" },
+  // A post, reel or video; or one story (instagram.com/stories/account/1234…/), which is a single item even though it expires.
+  { platform: "instagram", hosts: /^(www\.)?instagram\.com$/, post: new RegExp(`^/((${ID}+/)?(p|reel|reels|tv)/${ID}{5,}|stories/(?!highlights/)[A-Za-z0-9._]{1,30}/\\d{5,})/?$`), hint: "an Instagram post link looks like instagram.com/p/…, and a story like instagram.com/stories/yourclub/…" },
   {
     platform: "facebook",
     hosts: /^((www|m|web)\.)?(facebook\.com|fb\.com)$/,
