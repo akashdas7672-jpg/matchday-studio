@@ -90,7 +90,7 @@ function seasonClock(seed = 2026): Clock & { at: (iso: string) => void } {
 
 export async function buildDemoSeason(): Promise<Ledger> {
   const clock = seasonClock();
-  let l: Ledger = { ...emptyLedger(), settings: { reviewerName: DEMO_REVIEWER, clubId: null, demo: true, teamId: null } };
+  let l: Ledger = { ...emptyLedger(), settings: { reviewerName: DEMO_REVIEWER, clubId: null, demo: true, teamId: null, fanMade: null } };
 
   clock.at("2026-06-20T10:00:00.000Z");
   const club = must(setUpClub(l, CLUB, "Riverside & District League", clock));

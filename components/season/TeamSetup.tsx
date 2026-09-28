@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { useSeason } from "@/components/SeasonProvider";
 import { buildExampleSeasons } from "@/lib/demo/season";
 import { setUpClub } from "@/lib/ledger/actions";
+import { detectFanMade } from "@/lib/ledger/actions";
 import { addTeam, selectTeam } from "@/lib/season/actions";
 import { SPORTS, SPORT_NAMES, type Sport } from "@/lib/sport/types";
 
@@ -36,7 +37,8 @@ export default function TeamSetup({ clubHint, hasTeams, onDone, onCancel }: { cl
         failed = t.error;
         return l;
       }
-      return selectTeam(t.ledger, t.value.id);
+      // A professional club that isn't the customer is a fan-made demo: the notice goes on everything.
+      return detectFanMade(selectTeam(t.ledger, t.value.id));
     });
     if (failed) return setError(failed);
     onDone(`${club} ${name}`);

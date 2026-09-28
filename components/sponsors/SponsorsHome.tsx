@@ -6,6 +6,7 @@ import { localIsoToday } from "@/lib/dates";
 import { buildExampleSeasons } from "@/lib/demo/season";
 import { coversLine, sponsorName, termLine } from "@/lib/sponsors/format";
 import { dealState, dealSummary } from "@/lib/sponsors/summary";
+import { gapWords, gapsFor } from "@/lib/sponsors/gaps";
 import type { Screen } from "./SponsorsArea";
 import StageBar from "./StageBar";
 import WorkLists from "./WorkLists";
@@ -22,6 +23,7 @@ export default function SponsorsHome({ onGo, onMessage }: { onGo: (s: Screen) =>
   const [loading, setLoading] = useState(false);
   const today = localIsoToday();
   const deals = [...ledger.deals].sort((a, b) => Number(b.primary) - Number(a.primary) || a.termStart.localeCompare(b.termStart));
+  const gaps = gapsFor(ledger, today);
 
   const loadExample = async () => {
     setLoading(true);
@@ -57,6 +59,9 @@ export default function SponsorsHome({ onGo, onMessage }: { onGo: (s: Screen) =>
           <button type="button" className="btn btn--primary btn--touch" onClick={() => onGo({ name: "add" })} disabled={Boolean(unreadable)}>
             Add a deal
           </button>
+          <button type="button" className="linkbtn" onClick={() => onGo({ name: "import" })} disabled={Boolean(unreadable)}>
+            Import from spreadsheet
+          </button>
           <button type="button" className="linkbtn" onClick={() => void loadExample()} disabled={loading || Boolean(unreadable)}>
             {loading ? "Loading the example…" : "Load the example season"}
           </button>
@@ -77,9 +82,14 @@ export default function SponsorsHome({ onGo, onMessage }: { onGo: (s: Screen) =>
             {ledger.settings.demo && <span className="quiet-tag sp-fictional">Fictional example</span>}
           </p>
         </div>
-        <button type="button" className="btn btn--primary btn--touch" onClick={() => onGo({ name: "add" })} disabled={Boolean(unreadable)}>
-          Add a deal
-        </button>
+        <span className="sp-head__actions">
+          <button type="button" className="linkbtn" onClick={() => onGo({ name: "import" })} disabled={Boolean(unreadable)}>
+            Import from spreadsheet
+          </button>
+          <button type="button" className="btn btn--primary btn--touch" onClick={() => onGo({ name: "add" })} disabled={Boolean(unreadable)}>
+            Add a deal
+          </button>
+        </span>
       </header>
       <ul className="sp-deals" aria-label="Deals">
         {deals.map((deal) => {
@@ -104,6 +114,36 @@ export default function SponsorsHome({ onGo, onMessage }: { onGo: (s: Screen) =>
           );
         })}
       </ul>
+      {gaps.length > 0 && (
+        <section className="work-section" aria-labelledby="sp-gaps">
+          <div className="work-section__head">
+            <h2 id="sp-gaps">
+              Gaps <span className="work-count">{gaps.length}</span>
+            </h2>
+          </div>
+          <p className="work-help">Matches with no post that counts toward a promise made per match.</p>
+          <ul className="work">
+            {gaps.map((g) => {
+              const deal = ledger.deals.find((d) => d.id === g.dealId);
+              return (
+                <li key={`${g.deliverable.id}-${g.gap.date}`} className="work__row">
+                  <div className="work__main">
+                    <span className="work__label">
+                      {deal ? sponsorName(ledger, deal.sponsorId) : ""}: {g.deliverable.what}
+                    </span>
+                    <span className="work__meta">{gapWords(g.gap)}</span>
+                  </div>
+                  {deal && (
+                    <button type="button" className="linkbtn work__turn" onClick={() => onGo({ name: "deal", dealId: deal.id })}>
+                      Open
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
       <WorkLists />
     </section>
   );

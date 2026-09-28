@@ -145,8 +145,8 @@ function Studio() {
   const season = useSeason();
   const graphicSponsors = useGraphicSponsors(season.ledger, { clubName: previewBrief.clubName, matchDate: previewBrief.matchDate, sponsorName: previewBrief.sponsorName });
   const spec = useMemo(
-    () => ({ brief: previewBrief, photo: photoUsed, fictional: previewBrief.demo, layout, sponsors: graphicSponsors.marks }),
-    [previewBrief, photoUsed, layout, graphicSponsors.marks],
+    () => ({ brief: previewBrief, photo: photoUsed, fictional: previewBrief.demo, layout, sponsors: graphicSponsors.marks, ...(season.ledger.settings.fanMade ? { notice: season.ledger.settings.fanMade } : {}) }),
+    [previewBrief, photoUsed, layout, graphicSponsors.marks, season.ledger.settings.fanMade],
   );
   // With no sponsor on the form, fill in the main sponsor whose deal covers this club and date (once; it stays editable).
   const prefilledFor = useRef<string | null>(null);
@@ -340,7 +340,7 @@ function Studio() {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
-  const copyText = () => (brief && pack && copy ? buildCopyPackText(brief, pack, copy, edited, edited ? currentCopyProblems(brief, copy) : []) : "");
+  const copyText = () => (brief && pack && copy ? buildCopyPackText(brief, pack, copy, edited, edited ? currentCopyProblems(brief, copy) : [], season.ledger.settings.fanMade) : "");
   const clubSlug = slug(previewBrief.clubName);
 
   /**
@@ -437,7 +437,7 @@ function Studio() {
   return (
     <>
     <Pitch />
-    <div className="app">
+    <div className={`app${season.ledger.settings.fanMade ? " app--notice" : ""}`}>
       <span className="sr-only" role="status" aria-live="polite">
         {announcement}
       </span>
@@ -445,6 +445,11 @@ function Studio() {
         {area === "season" ? "Skip to the season" : "Skip to your posts"}
       </a>
       <Toolbar match={match} fictional={!empty && previewBrief.demo} primary={primary} onStartOver={startBlank} area={area} onArea={setArea} />
+      {season.ledger.settings.fanMade && (
+        <p className="fanmade-bar" role="note">
+          {season.ledger.settings.fanMade}
+        </p>
+      )}
       {area === "season" ? (
         <SeasonArea onMessage={showToast} clubHint={form.clubName} initial={seasonStart} />
       ) : (

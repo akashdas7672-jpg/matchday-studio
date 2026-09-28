@@ -66,6 +66,8 @@ export const SponsorSchema = z.object({
   /** Wording the contract requires on graphics, if any. */
   wording: z.string().trim().max(200).default(""),
   logo: LogoSchema.nullable().default(null),
+  /** The sponsor's id in the club's own spreadsheet ("SP-HAL"), so a re-import updates rather than duplicates. */
+  externalId: z.string().trim().max(40).nullable().default(null),
 });
 
 export const ContractSchema = z.object({
@@ -109,6 +111,10 @@ export const DealSchema = z
 export const ASSET_KINDS = ["feed", "story", "caption", "potm", "season"] as const;
 export type AssetKind = (typeof ASSET_KINDS)[number];
 
+/** How a promise is paced, for "due so far" and which matches are missing one. */
+export const PACES = ["per_match", "per_home_match", "per_month", "per_season"] as const;
+export type Pace = (typeof PACES)[number];
+
 export const DeliverableSchema = z
   .object({
     id: id("deliverable"),
@@ -127,6 +133,12 @@ export const DeliverableSchema = z
     /** A person confirmed this line against the contract before it entered the season. */
     confirmedBy: text(80),
     confirmedAt: isoDateTime,
+    /** The promise's id in the club's own spreadsheet ("D-01"). */
+    externalId: z.string().trim().max(40).nullable().default(null),
+    /** How it's paced: one per match, per home match, a share each month, or across the season. Null: not said. */
+    pace: z.enum(PACES).nullable().default(null),
+    /** What kind of post delivers it, in the club's words ("result graphic", "POTM card"). */
+    assetType: z.string().trim().max(60).nullable().default(null),
   })
   .refine((d) => d.periodStart <= d.periodEnd, { message: "The period ends before it starts.", path: ["periodEnd"] });
 
@@ -151,6 +163,11 @@ export const PlacementSchema = z.object({
   deliverableId: id("deliverable"),
   createdAt: isoDateTime,
   note: z.string().trim().max(200).default(""),
+  /** The match it was for, when that's known without an asset (a post imported from the club's spreadsheet). */
+  matchDate: isoDate.nullable().default(null),
+  /** The post's id in the club's spreadsheet ("P-019") and what kind of post it was. */
+  postRef: z.string().trim().max(40).nullable().default(null),
+  assetType: z.string().trim().max(60).nullable().default(null),
 });
 
 export const ReviewSchema = z.discriminatedUnion("status", [
@@ -284,6 +301,11 @@ export const SettingsSchema = z.object({
   demo: z.boolean().default(false),
   /** The team the Season area is showing. */
   teamId: id("organisation").nullable().default(null),
+  /**
+   * A fan-made demo (a real club's results with fictional sponsors): this line
+   * is shown in the app and on every export while the data is loaded.
+   */
+  fanMade: z.string().trim().max(200).nullable().default(null),
 });
 
 export const LEDGER_VERSION = 2;
@@ -322,7 +344,7 @@ export type Ledger = z.infer<typeof LedgerSchema>;
 export type LedgerInput = z.input<typeof LedgerSchema>;
 
 export function emptyLedger(): Ledger {
-  return { version: LEDGER_VERSION, organisations: [], sponsors: [], deals: [], deliverables: [], assets: [], placements: [], evidence: [], competitions: [], matches: [], players: [], settings: { reviewerName: "", clubId: null, demo: false, teamId: null } };
+  return { version: LEDGER_VERSION, organisations: [], sponsors: [], deals: [], deliverables: [], assets: [], placements: [], evidence: [], competitions: [], matches: [], players: [], settings: { reviewerName: "", clubId: null, demo: false, teamId: null, fanMade: null } };
 }
 
 /**

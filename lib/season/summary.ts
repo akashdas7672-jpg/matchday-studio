@@ -103,6 +103,7 @@ export function buildSummary(l: Ledger, plan: PackPlan, view: SeasonView, locale
   <p class="kicker">${e(t("summary.kicker", { team: `${plan.club.name} ${plan.team.name}` }, L))}</p>
   <h1>${e(rangeWords(plan.from, plan.to, L))}</h1>
   ${l.settings.demo ? `<p class="fict">${e(t("summary.fictional", {}, L))}</p>` : ""}
+  ${l.settings.fanMade ? `<p class="fict">${e(l.settings.fanMade)}</p>` : ""}
 </header>
 <main>
 <section><h2>${e(t("summary.record", {}, L))}</h2>
@@ -116,7 +117,7 @@ ${view.leaders.length ? `<section><h2>${e(t("summary.leaders", {}, L))}</h2><ul>
 ${table}
 ${plan.warnings.length ? `<section><h2>${e(t("summary.warnings", {}, L))}</h2><ul>${plan.warnings.map((w) => `<li>${e(w)}</li>`).join("")}</ul></section>` : ""}
 </main>
-<footer>${e(t("summary.method", { made: dateWords(today, L) }, L))}</footer>
+<footer>${e(t("summary.method", { made: dateWords(today, L) }, L))}${l.settings.fanMade ? ` ${e(l.settings.fanMade)}.` : ""}</footer>
 </div>
 </body>
 </html>

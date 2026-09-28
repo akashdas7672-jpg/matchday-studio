@@ -209,6 +209,9 @@ export function planPack(l: Ledger, opts: PackOptions): PlanResult {
   const adapter = adapterFor(team.sport);
   const vis = visibilityFor(team);
   const demo = l.settings.demo;
+  // A fan-made demo: the notice goes on every graphic, caption and file in the pack.
+  const notice = l.settings.fanMade;
+  const withNotice = (caption: string) => (notice ? `${caption}\n\n${notice}` : caption);
   const matches = l.matches.filter((m) => m.teamId === team.id && m.reviewed && m.date >= opts.from && m.date <= opts.to).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt));
   const unreviewed = l.matches.filter((m) => m.teamId === team.id && !m.reviewed && m.date >= opts.from && m.date <= opts.to).length;
   const jobs: PackJob[] = [];
@@ -242,7 +245,7 @@ export function planPack(l: Ledger, opts: PackOptions): PlanResult {
       const caption = adapter.resultCaption(m, { team: club.name, individuals: vis.individuals, sponsorWording: s.main ? stripText(s, locale) : null, poweredBy: s.poweredBy?.name ?? null, matchBall, catchUp, hashtag: null, locale });
       const what = `The result v ${opp} on ${m.date}`;
       if (!adapter.hasResultGraphic(m)) {
-        if (clear([caption, opp], what)) captions.push({ file: "", date: m.date, type: t("pack.kind.feed", {}, locale), caption, postedNow: catchUp });
+        if (clear([caption, opp], what)) captions.push({ file: "", date: m.date, type: t("pack.kind.feed", {}, locale), caption: withNotice(caption), postedNow: catchUp });
         continue;
       }
       if (posted.has(m.date)) {
@@ -256,16 +259,16 @@ export function planPack(l: Ledger, opts: PackOptions): PlanResult {
         if (!clear([caption, brief.opponent, brief.venue, ...brief.notes, brief.sponsorName, brief.sponsorWording], what)) continue;
         for (const format of ["feed", "story"] as const) {
           const path = `results/${base}-${format}.png`;
-          jobs.push({ kind: "result", path, format, spec: { brief, photo: null, fictional: demo, layout: opts.style, pack: { omitNext: true, tag: catchUp ? tagText : null } }, marks, sponsorIds: ids, matchId: m.id, catchUp });
-          captions.push({ file: path, date: m.date, type: t(format === "feed" ? "pack.kind.feed" : "pack.kind.story", {}, locale), caption, postedNow: catchUp });
+          jobs.push({ kind: "result", path, format, spec: { brief, photo: null, fictional: demo, layout: opts.style, pack: { omitNext: true, tag: catchUp ? tagText : null }, ...(notice ? { notice } : {}) }, marks, sponsorIds: ids, matchId: m.id, catchUp });
+          captions.push({ file: path, date: m.date, type: t(format === "feed" ? "pack.kind.feed" : "pack.kind.story", {}, locale), caption: withNotice(caption), postedNow: catchUp });
         }
       } else {
-        const result = cricketResult(m, club, s, vis.individuals, demo, catchUp ? tagText : null, locale);
+        const result = { ...cricketResult(m, club, s, vis.individuals, demo, catchUp ? tagText : null, locale), ...(notice ? { notice } : {}) };
         if (!clear([caption, opp, result.venue, ...result.rows.map((r) => r.team), ...result.performers.map((p) => p.name), result.strip.text], what)) continue;
         for (const format of ["feed", "story"] as const) {
           const path = `results/${base}-${format}.png`;
           jobs.push({ kind: "cricket", path, format, spec: { result, format, layout: opts.style }, marks, sponsorIds: ids, matchId: m.id, matchDate: m.date, catchUp });
-          captions.push({ file: path, date: m.date, type: t(format === "feed" ? "pack.kind.feed" : "pack.kind.story", {}, locale), caption, postedNow: catchUp });
+          captions.push({ file: path, date: m.date, type: t(format === "feed" ? "pack.kind.feed" : "pack.kind.story", {}, locale), caption: withNotice(caption), postedNow: catchUp });
         }
       }
       // Player of the match.
@@ -281,6 +284,7 @@ export function planPack(l: Ledger, opts: PackOptions): PlanResult {
           strip: ps.main ? { text: stripText(ps, locale), marks: null } : null,
           fictional: demo,
           tag: catchUp ? tagText : null,
+          ...(notice ? { notice } : {}),
           name: m.playerOfMatch,
           line,
           match: adapter.matchLine(m, locale),
@@ -289,7 +293,7 @@ export function planPack(l: Ledger, opts: PackOptions): PlanResult {
         if (clear([card.name, card.line, card.match, card.sponsoredBy ?? "", potmCaption, ps.main?.name ?? ""], `The player of the match card for ${m.date}`)) {
           const path = `players/${m.date}-potm-${slug(m.playerOfMatch)}.png`;
           jobs.push({ kind: "card", path, card, marks: marksFor(ps, "card", locale), sponsorIds: sponsorIdsOn(ps, "potm"), matchId: m.id, catchUp });
-          captions.push({ file: path, date: m.date, type: t("pack.kind.potm", {}, locale), caption: potmCaption, postedNow: catchUp });
+          captions.push({ file: path, date: m.date, type: t("pack.kind.potm", {}, locale), caption: withNotice(potmCaption), postedNow: catchUp });
         }
       }
     }
@@ -305,7 +309,7 @@ export function planPack(l: Ledger, opts: PackOptions): PlanResult {
   const seasonStrip = ss.main ? { text: stripText(ss, locale), marks: null } : null;
   const seasonMarks = marksFor(ss, "card", locale);
   const seasonIds = sponsorIdsOn(ss, "season");
-  const frame = { colours: club.colours, strip: seasonStrip, fictional: demo, tag: null, subline: `${team.name} · ${range}` };
+  const frame = { colours: club.colours, strip: seasonStrip, fictional: demo, tag: null, subline: `${team.name} · ${range}`, ...(notice ? { notice } : {}) };
   if (vis.results && seasonMatches.some((m) => adapter.counts(m))) {
     const cards: Array<[string, Card, string]> = [
       ["season/season-in-numbers.png", { ...frame, card: "numbers", kicker: t("graphic.season", {}, locale), team: club.name, numbers: view.numbers, formLabel: t("graphic.form", {}, locale), form: view.form }, view.recordCaption],
@@ -315,11 +319,11 @@ export function planPack(l: Ledger, opts: PackOptions): PlanResult {
     for (const [path, card, caption] of cards) {
       if (!clear([JSON.stringify(card), caption], `The season card ${path}`)) continue;
       jobs.push({ kind: "card", path, card, marks: seasonMarks, sponsorIds: seasonIds, matchId: null, catchUp: false });
-      captions.push({ file: path, date: opts.to, type: t("pack.kind.season", {}, locale), caption, postedNow: false });
+      captions.push({ file: path, date: opts.to, type: t("pack.kind.season", {}, locale), caption: withNotice(caption), postedNow: false });
     }
   }
   if (view.playerTable.rows.length) {
-    jobs.push({ kind: "text", path: "players/stats.csv", content: [view.playerTable.columns, ...view.playerTable.rows].map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n", mime: "text/csv" });
+    jobs.push({ kind: "text", path: "players/stats.csv", content: [view.playerTable.columns, ...view.playerTable.rows, ...(notice ? [[notice]] : [])].map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n", mime: "text/csv" });
   }
 
   // Sponsors: what they received (checked posts), what's in this pack, and what they'd have had.
@@ -343,7 +347,7 @@ export function planPack(l: Ledger, opts: PackOptions): PlanResult {
   const sponsors = [...tallies.values()].sort((a, b) => a.name.localeCompare(b.name));
   for (const sp of sponsors) {
     const files = jobs.filter((j) => j.kind !== "text" && j.sponsorIds.includes(sp.sponsorId)).map((j) => [j.path, j.kind === "text" ? "" : j.catchUp ? "yes" : "no"]);
-    jobs.push({ kind: "text", path: `sponsors/${slug(sp.name)}-in-this-pack.csv`, content: [["file", "posted_now"], ...files].map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n", mime: "text/csv" });
+    jobs.push({ kind: "text", path: `sponsors/${slug(sp.name)}-in-this-pack.csv`, content: [["file", "posted_now"], ...files, ...(notice ? [[notice]] : [])].map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n", mime: "text/csv" });
     if (l.deals.some((d) => d.sponsorId === sp.sponsorId && l.deliverables.some((v) => v.dealId === d.id))) {
       jobs.push({ kind: "text", path: `sponsors/${slug(sp.name)}-report.html`, content: reportToHtml(buildReport(l, sp.sponsorId, opts.to), null, opts.today), mime: "text/html" });
     }
@@ -352,7 +356,7 @@ export function planPack(l: Ledger, opts: PackOptions): PlanResult {
   const plan: PackPlan = { team, club, sport: team.sport, from: opts.from, to: opts.to, mode: opts.mode, jobs, captions, sponsors, alreadyPosted, warnings, blocked };
   jobs.push({ kind: "text", path: "captions.csv", content: [t("pack.captions.header", {}, locale), ...captions.map((c) => [c.file, c.date, c.type, c.caption, c.postedNow ? "yes" : "no"].map(csvCell).join(","))].join("\r\n") + "\r\n", mime: "text/csv" });
   jobs.push({ kind: "text", path: "summary.html", content: buildSummary(l, plan, view, locale, opts.today), mime: "text/html" });
-  jobs.push({ kind: "text", path: "README.txt", content: [t("pack.readme", { team: `${club.name} ${team.name}`, range, made: dateWords(opts.today, locale) }, locale), ...(vis.reason ? [vis.reason] : []), ...warnings.filter((w) => w !== vis.reason)].join("\r\n\r\n") + "\r\n", mime: "text/plain" });
+  jobs.push({ kind: "text", path: "README.txt", content: [...(notice ? [notice] : []), t("pack.readme", { team: `${club.name} ${team.name}`, range, made: dateWords(opts.today, locale) }, locale), ...(vis.reason ? [vis.reason] : []), ...warnings.filter((w) => w !== vis.reason)].join("\r\n\r\n") + "\r\n", mime: "text/plain" });
   return { ok: true, plan };
 }
 
@@ -370,8 +374,9 @@ export function resultGraphic(l: Ledger, matchId: string, style: Layout, today: 
   const s = packSponsors(l, club.id, m.date, "feed");
   const tag = isCatchUp(m.date, today) ? t("graphic.catchUp", {}, locale) : null;
   const marks = marksFor(s, "result", locale);
-  if (m.sport === "football") return { sport: "football", spec: { brief: footballBrief(m, club, s, vis.individuals, l.settings.demo, locale), photo: null, fictional: l.settings.demo, layout: style, pack: { omitNext: true, tag } }, marks };
-  return { sport: "cricket", spec: { result: cricketResult(m, club, s, vis.individuals, l.settings.demo, tag, locale), format: "feed", layout: style }, marks };
+  const notice = l.settings.fanMade ? { notice: l.settings.fanMade } : {};
+  if (m.sport === "football") return { sport: "football", spec: { brief: footballBrief(m, club, s, vis.individuals, l.settings.demo, locale), photo: null, fictional: l.settings.demo, layout: style, pack: { omitNext: true, tag }, ...notice }, marks };
+  return { sport: "cricket", spec: { result: { ...cricketResult(m, club, s, vis.individuals, l.settings.demo, tag, locale), ...notice }, format: "feed", layout: style }, marks };
 }
 
 /** The file name for the ZIP. */

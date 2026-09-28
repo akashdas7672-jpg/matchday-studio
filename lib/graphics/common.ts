@@ -1,7 +1,7 @@
 import type { Brief } from "../schemas";
 import { resultKind } from "../format";
 import type { SponsorMarks } from "./sponsors";
-import { PALETTE, inkOn, luminance } from "./text";
+import { BODY, PALETTE, fitSingleLine, fontString, inkOn, luminance } from "./text";
 
 export type Ctx = CanvasRenderingContext2D;
 
@@ -53,6 +53,11 @@ export interface GraphicSpec {
    * SEASON CATCH-UP · POSTED NOW. Omitted: the graphic draws as always.
    */
   pack?: { omitNext: boolean; tag: string | null } | null;
+  /**
+   * A line burned into the graphic above the strip, e.g. the fan-made demo
+   * notice. Omitted or null: nothing is drawn, exactly as before.
+   */
+  notice?: string | null;
 }
 
 /**
@@ -222,4 +227,38 @@ export function packTag(ctx: Ctx, theme: Theme, label: string, cx: number, y: nu
   ctx.textBaseline = "middle";
   ctx.fillText(label, cx, y + 21);
   ctx.restore();
+}
+
+/** A notice (the fan-made demo line): small, mixed case, fitted to the width, styled like the fictional tag. */
+export function noticeTag(ctx: Ctx, theme: Theme, label: string, cx: number, y: number, maxW: number) {
+  ctx.save();
+  const fit = fitSingleLine(ctx, label, { family: BODY, weight: 600, maxWidth: maxW - 32, maxSize: 18, minSize: 12 });
+  ctx.font = fontString(600, fit.size, BODY);
+  const w = fit.width + 32;
+  ctx.fillStyle = theme.paper;
+  roundRect(ctx, cx - w / 2, y, w, 36, 4);
+  ctx.fill();
+  ctx.fillStyle = theme.navy;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(fit.text, cx, y + 19);
+  ctx.restore();
+}
+
+/**
+ * The tags by the strip, stacked from `y` (up or down): a notice if there is
+ * one, then the fictional tag, then the pack tag. With no notice this draws
+ * exactly what the renderers drew before notices existed.
+ */
+export function tagStack(ctx: Ctx, theme: Theme, tags: { notice?: string | null; fictional: boolean; pack?: string | null }, cx: number, y: number, dir: 1 | -1, maxW: number) {
+  let at = y;
+  if (tags.notice) {
+    noticeTag(ctx, theme, tags.notice, cx, at, maxW);
+    at += dir * 46;
+  }
+  if (tags.fictional) {
+    fictionalTag(ctx, theme, cx, at);
+    at += dir * 52;
+  }
+  if (tags.pack) packTag(ctx, theme, tags.pack, cx, at);
 }

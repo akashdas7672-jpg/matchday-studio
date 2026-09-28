@@ -18,6 +18,8 @@ const RulesFile = z.object({
   blocked: z.array(z.object({ term: z.string().min(1), owner: z.string() })),
   /** Age groups whose results may not be published at all. */
   noResultsAgeGroups: z.array(z.string()).default([]),
+  /** Professional clubs: using their results without them as the customer is a fan-made demo. */
+  professionalClubs: z.array(z.object({ name: z.string().min(1), official: z.string().min(1) })).default([]),
 });
 type RulesFile = z.infer<typeof RulesFile>;
 
@@ -57,6 +59,36 @@ export function checkTexts(texts: string[], sport?: Sport): RightsHit[] {
 
 export function hitMessage(h: RightsHit): string {
   return `Blocked by the rights rules: “${h.term}” is a ${h.owner} mark, and it can't appear in any graphic, caption or pack (found in “${h.text.slice(0, 80)}”).`;
+}
+
+/* ---------------- Fan-made demos ---------------- */
+
+/** The line shown in the app and on every export while a fan-made demo is loaded. */
+export function fanMadeNotice(affiliate: string): string {
+  return `Fan-made demo — sponsors and figures are fictional; not affiliated with ${affiliate.trim()}`;
+}
+
+const clubKey = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/\b(a?fc|cf)\b/g, "")
+    .replace(/&/g, " and ")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
+/** A professional club in the rulebook (for football: the clubs a fan-made demo is likely to use). */
+export function professionalClub(name: string): { name: string; official: string } | null {
+  const k = clubKey(name);
+  if (!k) return null;
+  for (const f of Object.values(BY_SPORT)) for (const c of f.professionalClubs) if (clubKey(c.name) === k || clubKey(c.official) === k) return c;
+  return null;
+}
+
+/** Text that says it's fan-made ("Fan-made demo; not affiliated with Arsenal FC."): the notice, naming who it isn't affiliated with. */
+export function noticeFromText(text: string): string | null {
+  if (!/\bfan[- ]made\b/i.test(text)) return null;
+  const who = /\bnot affiliated with\s+([^.;\n]{2,80})/i.exec(text)?.[1]?.trim();
+  return who ? fanMadeNotice(who) : null;
 }
 
 export type MarkKind = "club" | "league" | "governing-body" | "sponsor";

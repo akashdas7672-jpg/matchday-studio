@@ -3483,7 +3483,7 @@ details.more[open] > summary::before {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  align-items: end;
+  align-items: flex-end;
 }
 .scorecard__inn legend,
 .scorecard__rows legend {
@@ -3515,4 +3515,93 @@ details.more[open] > summary::before {
   .scorecard__row input:first-child {
     grid-column: 1 / -1;
   }
+}
+
+/* ----- Fan-made demo notice (shown whenever that data is loaded) ----- */
+.app--notice {
+  grid-template-rows: var(--toolbar-h) auto minmax(0, 1fr);
+}
+.fanmade-bar {
+  margin: 0;
+  padding: 6px 16px;
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+  color: var(--text-2);
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg, #0a110e) 88%, var(--warn, #f5b041) 12%);
+}
+.fanmade-line {
+  margin: 4px 0 10px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+/* ----- Sponsors: pacing and gaps on a promise ----- */
+.sp-head__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.sp-promise__pace {
+  font-size: 13px;
+  color: var(--text-2);
+}
+.sp-promise__waiting {
+  color: var(--warn);
+}
+.sp-gaps {
+  margin: 4px 0 0;
+  padding-left: 0;
+  list-style: none;
+  display: grid;
+  gap: 2px;
+}
+.sp-gaps li {
+  padding-left: 10px;
+  border-left: 3px solid var(--danger);
+  color: var(--danger);
+}
+
+/* ----- Import from spreadsheet ----- */
+.import-summary {
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+}
+.import-summary h3,
+.import-summary h4 {
+  margin: 8px 0 0;
+}
+.import-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.import-table th,
+.import-table td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.import-table thead th {
+  font-size: 12px;
+  color: var(--text-2);
+}
+.import-table__skip {
+  color: var(--warn);
+  font-weight: 700;
+}
+.import-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  display: grid;
+  gap: 4px;
+}
+.import-notes summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text-2);
 }

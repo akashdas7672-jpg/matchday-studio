@@ -5,6 +5,7 @@ import { useSeason } from "@/components/SeasonProvider";
 import AddDeal from "./AddDeal";
 import ConfirmPromises from "./ConfirmPromises";
 import DealView from "./DealView";
+import ImportSheet from "./ImportSheet";
 import ReportView from "./ReportView";
 import SeasonFile from "./SeasonFile";
 import SponsorsHome from "./SponsorsHome";
@@ -15,7 +16,7 @@ import SponsorsHome from "./SponsorsHome";
  * screen, plain English.
  */
 
-export type Screen = { name: "home" } | { name: "add" } | { name: "confirm"; dealId: string } | { name: "deal"; dealId: string } | { name: "report"; dealId: string };
+export type Screen = { name: "home" } | { name: "add" } | { name: "import" } | { name: "confirm"; dealId: string } | { name: "deal"; dealId: string } | { name: "report"; dealId: string };
 
 export default function SponsorsArea({ onMessage, clubHint }: { onMessage: (text: string) => void; clubHint: string }) {
   const { ready, ledger } = useSeason();
@@ -45,6 +46,15 @@ export default function SponsorsArea({ onMessage, clubHint }: { onMessage: (text
   return (
     <div ref={main} className="sponsors__inner" aria-busy={!ready}>
         {screen.name === "home" && <SponsorsHome onGo={go} onMessage={onMessage} />}
+        {screen.name === "import" && (
+          <ImportSheet
+            onBack={() => go({ name: "home" })}
+            onDone={(message) => {
+              onMessage(message);
+              go({ name: "home" });
+            }}
+          />
+        )}
         {screen.name === "add" && <AddDeal clubHint={clubHint} onCancel={() => go({ name: "home" })} onAdded={(id) => go({ name: "confirm", dealId: id })} />}
         {screen.name === "confirm" && !missing && (
           <ConfirmPromises

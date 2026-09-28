@@ -8,6 +8,7 @@ import { CHANNEL_NAMES, PLATFORM_NAMES, checkLink } from "@/lib/ledger/links";
 import type { Evidence } from "@/lib/ledger/schema";
 import type { DeliverableProgress } from "@/lib/ledger/status";
 import { dayMonth, promiseCount } from "@/lib/sponsors/format";
+import { gapWords, pacing, placementLabel } from "@/lib/sponsors/gaps";
 import LinkPrompt from "./LinkPrompt";
 import StageBar, { stageWords } from "./StageBar";
 import { PostLink } from "./WorkLists";
@@ -34,6 +35,7 @@ export default function PromiseRow({ progress: p }: { progress: DeliverableProgr
   const [link, setLink] = useState("");
   const [error, setError] = useState<string | null>(null);
   const words = stageWords(p, d.quantity === null);
+  const pace = pacing(ledger, d, localIsoToday());
 
   const logOne = (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,9 +67,9 @@ export default function PromiseRow({ progress: p }: { progress: DeliverableProgr
     setOpen(true);
   };
 
-  const labelOf = (assetId: string | null, fallback: string) => {
-    const a = assetId ? ledger.assets.find((x) => x.id === assetId) : null;
-    return a ? `${a.label} · ${a.kind === "feed" ? "feed post" : a.kind === "story" ? "story" : "caption"}` : fallback || d.what;
+  const labelOf = (placementId: string) => {
+    const pl = ledger.placements.find((x) => x.id === placementId);
+    return pl ? placementLabel(ledger, pl, d.what) : d.what;
   };
 
   return (
@@ -96,6 +98,19 @@ export default function PromiseRow({ progress: p }: { progress: DeliverableProgr
           {d.clause.ref && ` · clause ${d.clause.ref}`}
         </span>
       </div>
+      {pace && (
+        <div className="sp-promise__pace">
+          <span>{pace.words}.</span>
+          {pace.waiting > 0 && <span className="sp-promise__waiting"> {pace.waiting === 1 ? "1 post is" : `${pace.waiting} posts are`} live and waiting for a check.</span>}
+          {pace.gaps.length > 0 && (
+            <ul className="sp-gaps" aria-label="Matches with no post that counts">
+              {pace.gaps.map((g) => (
+                <li key={g.date}>{gapWords(g)}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
       <div className="sp-promise__tools">
         {p.placements.length > 0 && (
           <button type="button" className="linkbtn" aria-expanded={open} aria-controls={`${uid}-posts`} onClick={() => setOpen(!open)}>
@@ -141,10 +156,10 @@ export default function PromiseRow({ progress: p }: { progress: DeliverableProgr
         <ol id={`${uid}-posts`} className="sp-posts">
           {p.placements.map((s) => (
             <li key={s.placement.id} className={`sp-post sp-post--${s.stage}`}>
-              <span className="sp-post__label">{labelOf(s.placement.assetId, s.placement.note)}</span>
+              <span className="sp-post__label">{labelOf(s.placement.id)}</span>
               {s.link ? (
                 <span className="sp-post__link">
-                  <span className="quiet-tag">{PLATFORM_NAMES[s.link.platform]}</span> <PostLink url={s.link.url} demo={ledger.settings.demo} />
+                  <span className="quiet-tag">{PLATFORM_NAMES[s.link.platform]}</span> <PostLink url={s.link.url} demo={ledger.settings.demo || Boolean(ledger.settings.fanMade)} />
                   {" · "}
                   {s.stage === "proven" && s.link.review.status === "confirmed" ? `Checked by ${s.link.review.by}, ${dayMonth(s.link.review.at.slice(0, 10))}` : "Waiting for a check"}
                 </span>

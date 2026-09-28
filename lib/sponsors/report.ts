@@ -7,6 +7,7 @@ import type { Dataset } from "../proof/types";
 import { escapeHtml } from "../proof/report";
 import { forbiddenClaims, validateNarrative } from "../proof/narrative";
 import { coversLine, dayMonthYear, money, termLine } from "./format";
+import { gapWords, pacing, placementLabel } from "./gaps";
 
 /**
  * The sponsor report and renewal pack. Read-only, one sponsor, as of a date.
@@ -58,6 +59,8 @@ export interface ReportRow {
   dueDate: string;
   status: RowStatus;
   posts: ReportPost[];
+  /** For a paced promise: what's due so far and which matches have no post that counts. */
+  pacing: { words: string; gaps: string[] } | null;
 }
 
 export interface ReportDeal {
@@ -77,6 +80,8 @@ export interface SponsorReport {
   periodStart: string;
   periodEnd: string;
   demo: boolean;
+  /** A fan-made demo's notice, shown at the top and foot. */
+  fanMade: string | null;
   deals: ReportDeal[];
   rows: ReportRow[];
   totals: { promises: number; target: number; made: number; posted: number; checked: number; waiting: number };
@@ -111,8 +116,7 @@ export function buildReport(l: Ledger, sponsorId: string, asOf: string): Sponsor
     const status: RowStatus = r.status === "Met" ? "delivered" : r.status === "Partial" ? "part" : r.status === "Missing Evidence" ? "nothing" : "in_progress";
     const posts: ReportPost[] = p.placements
       .flatMap((s) => {
-        const asset = s.placement.assetId ? l.assets.find((a) => a.id === s.placement.assetId) : null;
-        const label = asset ? `${asset.label} (${asset.kind === "feed" ? "feed post" : asset.kind === "story" ? "story" : "caption"})` : s.placement.note || d.what;
+        const label = placementLabel(l, s.placement, d.what);
         const links = l.evidence.filter((e) => e.placementId === s.placement.id && refOfLink.has(e.id) && e.postedAt <= asOf);
         return links.map((e): ReportPost => {
           const decided = e.review.status !== "pending" && e.review.at <= `${asOf}T23:59:59.999Z` ? e.review : null;
@@ -148,6 +152,10 @@ export function buildReport(l: Ledger, sponsorId: string, asOf: string): Sponsor
       dueDate: d.periodEnd,
       status,
       posts,
+      pacing: (() => {
+        const pc = pacing(l, d, asOf);
+        return pc ? { words: pc.words, gaps: pc.gaps.map(gapWords) } : null;
+      })(),
     };
   });
 
@@ -190,7 +198,8 @@ export function buildReport(l: Ledger, sponsorId: string, asOf: string): Sponsor
   for (const d of reportDeals) if (d.result) questions.push(`${d.result.label}: ${d.result.value} ${d.result.unit}. Is this the measure you'd like to track next season, and is anything else worth recording?`);
   questions.push("Which platforms and which kinds of post matter most to you next season?");
 
-  return { sponsor: sponsorName, club: clubName, asOf, periodStart, periodEnd, demo: l.settings.demo, deals: reportDeals, rows, totals, checkers, confirmers, summary, questions, proof: { dataset: bridge.dataset, calc } };
+  for (const r of rows) if (r.pacing?.gaps.length) questions.unshift(`${r.what}: ${r.pacing.gaps.length === 1 ? "one match has" : `${r.pacing.gaps.length} matches have`} no post that counts (${r.pacing.gaps.join("; ")}). How should it be made good?`);
+  return { sponsor: sponsorName, club: clubName, asOf, periodStart, periodEnd, demo: l.settings.demo, fanMade: l.settings.fanMade, deals: reportDeals, rows, totals, checkers, confirmers, summary, questions, proof: { dataset: bridge.dataset, calc } };
 }
 
 /* ---------------- A claim-checked AI summary (optional) ---------------- */
@@ -249,6 +258,7 @@ export function reportToMarkdown(r: SponsorReport, aiSummary: string | null, gen
   out.push(`# ${r.sponsor}: sponsorship report`);
   out.push(`${r.club} · ${dayMonthYear(r.periodStart)} to ${dayMonthYear(r.periodEnd)} · figures as of ${dayMonthYear(r.asOf)}`);
   if (r.demo) out.push(`> **${FICTIONAL_LABEL}**`);
+  if (r.fanMade) out.push(`> **${r.fanMade}**`);
   out.push(`**Delivered and checked:** ${r.totals.checked} of ${r.totals.target}  \n**Posted:** ${r.totals.posted}  \n**Made:** ${r.totals.made}`);
   out.push(r.summary);
   if (aiSummary) out.push(`### Summary (written by AI, checked against the figures)\n\n${readableCitations(aiSummary)}`);
@@ -262,7 +272,8 @@ export function reportToMarkdown(r: SponsorReport, aiSummary: string | null, gen
   out.push("## The posts");
   for (const x of r.rows) {
     out.push(`### ${x.ref} ${x.what}`);
-    out.push(x.posts.length ? mdTable(["Ref", "Posted", "What", "Where", "Link", "Checked"], x.posts.map((p) => [p.ref, dayMonthYear(p.postedAt), p.label, PLATFORM_NAMES[p.platform], r.demo ? `${p.url} (made up)` : p.url, postState(p)])) : "_No posts yet._");
+    if (x.pacing) out.push(`**So far:** ${x.pacing.words}.${x.pacing.gaps.length ? `\n\n**No post that counts:**\n${x.pacing.gaps.map((g) => `- ${g}`).join("\n")}` : ""}`);
+    out.push(x.posts.length ? mdTable(["Ref", "Posted", "What", "Where", "Link", "Checked"], x.posts.map((p) => [p.ref, dayMonthYear(p.postedAt), p.label, PLATFORM_NAMES[p.platform], r.demo || r.fanMade ? `${p.url} (made up)` : p.url, postState(p)])) : "_No posts yet._");
   }
   out.push("## For the renewal conversation");
   out.push("_Questions to discuss, not findings._");
@@ -273,6 +284,7 @@ export function reportToMarkdown(r: SponsorReport, aiSummary: string | null, gen
   out.push(methodology(r, Boolean(aiSummary)).map((m) => `- ${m}`).join("\n"));
   out.push(`_Prepared with Matchday Studio on ${dayMonthYear(generatedAt)}. Nothing in this report was posted, fetched or estimated by the app._`);
   if (r.demo) out.push(`> ${FICTIONAL_LABEL}`);
+  if (r.fanMade) out.push(`> ${r.fanMade}`);
   return out.join("\n\n") + "\n";
 }
 
@@ -313,10 +325,10 @@ export function reportToHtml(r: SponsorReport, aiSummary: string | null, generat
     .map((x) => {
       const items = x.posts.length
         ? `<table class="posts"><thead><tr><th scope="col">Ref</th><th scope="col">Posted</th><th scope="col">What</th><th scope="col">Link</th><th scope="col">Checked</th></tr></thead><tbody>${x.posts
-            .map((p) => `<tr class="post--${p.state}"><td class="ref">${e(p.ref)}</td><td class="date">${e(dayMonthYear(p.postedAt))}</td><td>${e(p.label)} <span class="tag">${e(PLATFORM_NAMES[p.platform])}</span></td><td class="link">${link(p, r.demo)}</td><td>${e(postState(p))}</td></tr>`)
+            .map((p) => `<tr class="post--${p.state}"><td class="ref">${e(p.ref)}</td><td class="date">${e(dayMonthYear(p.postedAt))}</td><td>${e(p.label)} <span class="tag">${e(PLATFORM_NAMES[p.platform])}</span></td><td class="link">${link(p, r.demo || Boolean(r.fanMade))}</td><td>${e(postState(p))}</td></tr>`)
             .join("")}</tbody></table>`
         : `<p class="muted">No posts yet.</p>`;
-      return `<div class="promise"><h3><span class="ref">${e(x.ref)}</span> ${e(x.what)}</h3><blockquote>${x.clauseRef ? `<span class="muted">Clause ${e(x.clauseRef)}:</span> ` : ""}“${e(x.clauseQuote)}”<span class="muted"> Confirmed by ${e(x.confirmedBy)}.</span></blockquote>${items}</div>`;
+      return `<div class="promise"><h3><span class="ref">${e(x.ref)}</span> ${e(x.what)}</h3><blockquote>${x.clauseRef ? `<span class="muted">Clause ${e(x.clauseRef)}:</span> ` : ""}“${e(x.clauseQuote)}”<span class="muted"> Confirmed by ${e(x.confirmedBy)}.</span></blockquote>${x.pacing ? `<p class="pace"><strong>So far:</strong> ${e(x.pacing.words)}.</p>${x.pacing.gaps.length ? `<p class="gap"><strong>No post that counts:</strong></p><ul class="gaps">${x.pacing.gaps.map((g) => `<li>${e(g)}</li>`).join("")}</ul>` : ""}` : ""}${items}</div>`;
     })
     .join("\n");
   const results = r.deals.filter((d) => d.result);
@@ -340,6 +352,9 @@ export function reportToHtml(r: SponsorReport, aiSummary: string | null, generat
   .kicker { margin: 0 0 8px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #a7b7ae; }
   h1 { margin: 0; font-family: "Barlow Condensed", "Arial Narrow", "Helvetica Neue Condensed", Impact, sans-serif; font-weight: 800; font-size: 56px; line-height: .95; text-transform: uppercase; letter-spacing: .01em; }
   .sub { margin: 10px 0 0; color: #a7b7ae; }
+  .pace { margin: 6px 0; font-size: 13px; }
+  .gap { margin: 6px 0 2px; font-size: 13px; color: #9a3412; }
+  ul.gaps { margin: 0 0 8px; padding-left: 18px; font-size: 13px; color: #9a3412; }
   .fictional { margin: 16px 0 0; display: inline-block; border: 1px solid #a7b7ae; border-radius: 4px; padding: 4px 8px; font-size: 12px; font-weight: 600; }
   .tally { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin: 28px 0 0; border-top: 1px solid rgba(237,242,238,.24); }
   .tally div { padding: 12px 0 0; }
@@ -416,6 +431,7 @@ export function reportToHtml(r: SponsorReport, aiSummary: string | null, generat
   <h1>${e(r.sponsor)}</h1>
   <p class="sub">${e(dayMonthYear(r.periodStart))} to ${e(dayMonthYear(r.periodEnd))} · figures as of ${e(dayMonthYear(r.asOf))}</p>
   ${r.demo ? `<p class="fictional" role="note">${e(FICTIONAL_LABEL)}</p>` : ""}
+  ${r.fanMade ? `<p class="fictional" role="note">${e(r.fanMade)}</p>` : ""}
   <dl class="tally">
     <div class="ok"><dt>Delivered and checked</dt><dd>${r.totals.checked} <small>of ${r.totals.target}</small></dd></div>
     <div><dt>Posted</dt><dd>${r.totals.posted}</dd></div>
@@ -459,7 +475,7 @@ ${posts}
 <footer>
   <h2>How this report was made</h2>
   <ul>${methodology(r, Boolean(aiSummary)).map((m) => `<li>${e(m)}</li>`).join("")}</ul>
-  <p>Prepared with Matchday Studio on ${e(dayMonthYear(generatedAt))}. Nothing in this report was posted, fetched or estimated by the app.${r.demo ? ` ${e(FICTIONAL_LABEL)}` : ""}</p>
+  <p>Prepared with Matchday Studio on ${e(dayMonthYear(generatedAt))}. Nothing in this report was posted, fetched or estimated by the app.${r.demo ? ` ${e(FICTIONAL_LABEL)}` : ""}${r.fanMade ? ` ${e(r.fanMade)}.` : ""}</p>
 </footer>
 </div>
 </body>

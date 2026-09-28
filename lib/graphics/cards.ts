@@ -1,6 +1,6 @@
 import type { Outcome } from "../sport/types";
 import { OUTCOME_LETTER } from "../sport/types";
-import { type Ctx, type Region, type Theme, drawTracked, fictionalTag, hexWithAlpha, layer, packTag, piece, roundRect, type BuildProgress, type AnimPiece } from "./common";
+import { type Ctx, type Region, type Theme, drawTracked, hexWithAlpha, layer, piece, roundRect, tagStack, type BuildProgress, type AnimPiece } from "./common";
 import { drawSponsorMarks, hasMarks, type SponsorMarks } from "./sponsors";
 import { BODY, DISPLAY, PALETTE, fitName, fitParagraph, fitSingleLine, fontString, inkOn, luminance } from "./text";
 
@@ -31,6 +31,8 @@ export interface CardFrame {
   fictional: boolean;
   /** SEASON CATCH-UP · POSTED NOW, or null. */
   tag: string | null;
+  /** The fan-made demo line, or null/omitted. */
+  notice?: string | null;
   build?: BuildProgress | null;
   pieces?: AnimPiece[];
 }
@@ -87,12 +89,7 @@ function strip(ctx: Ctx, c: Card, t: Theme) {
       ctx.textBaseline = "alphabetic";
     }
   }
-  let tagY = y - 64;
-  if (c.fictional) {
-    fictionalTag(ctx, t, W / 2, tagY);
-    tagY -= 52;
-  }
-  if (c.tag) packTag(ctx, t, c.tag, W / 2, tagY);
+  tagStack(ctx, t, { notice: c.notice, fictional: c.fictional, pack: c.tag }, W / 2, y - 64, -1, W - MARGIN * 2);
 }
 
 function nameBlock(ctx: Ctx, name: string, t: Theme, top: number, maxSize: number): number {

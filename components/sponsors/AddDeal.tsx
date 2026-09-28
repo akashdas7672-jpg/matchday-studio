@@ -3,7 +3,7 @@
 import { useId, useMemo, useRef, useState } from "react";
 import { useSeason } from "@/components/SeasonProvider";
 import { MAX_CONTRACT_CHARS, cleanContractText, readableContractFile } from "@/lib/contract/document";
-import { setUpClub, startDeal } from "@/lib/ledger/actions";
+import { detectFanMade, setUpClub, startDeal } from "@/lib/ledger/actions";
 import { sha256Hex } from "@/lib/ledger/hash";
 import { parsePounds } from "@/lib/sponsors/format";
 
@@ -76,7 +76,8 @@ export default function AddDeal({ clubHint, onCancel, onAdded }: { clubHint: str
           return l;
         }
         result = { ok: true, id: r.value.id };
-        return r.ledger;
+        // A contract that says it's a fan-made demo marks the season, so every export says so too.
+        return detectFanMade(r.ledger, [text]);
       });
       const done = result as { ok: true; id: string } | { ok: false; error: string };
       if (done.ok) onAdded(done.id);

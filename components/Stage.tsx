@@ -110,7 +110,7 @@ export default function Stage({
     if (zoom === "full" && viewportRef.current) viewportRef.current.scrollTo({ top: 0, left: 0 });
   }, [zoom, view]);
 
-  const drawKey = spec ? JSON.stringify(spec.brief) + "|" + (spec.photo ? "photo" : "nophoto") + "|" + spec.fictional + "|" + spec.layout + "|" + marksKey(spec.sponsors) : "none";
+  const drawKey = spec ? JSON.stringify(spec.brief) + "|" + (spec.photo ? "photo" : "nophoto") + "|" + spec.fictional + "|" + spec.layout + "|" + marksKey(spec.sponsors) + "|" + (spec.notice ?? "") : "none";
 
   if (empty || !spec) {
     return <StartScreen onMake={onDescribe} onFillIn={onCreate} onExample={onTryExample} demo={demo} />;

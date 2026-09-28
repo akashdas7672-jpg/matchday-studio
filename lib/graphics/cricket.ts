@@ -1,6 +1,6 @@
 import type { Outcome } from "../sport/types";
 import { cardTheme } from "./cards";
-import { type AnimPiece, type BuildProgress, type Ctx, type Layout, type Region, type Theme, drawTracked, fictionalTag, hexWithAlpha, layer, packTag, piece, roundRect } from "./common";
+import { type AnimPiece, type BuildProgress, type Ctx, type Layout, type Region, type Theme, drawTracked, hexWithAlpha, layer, piece, roundRect, tagStack } from "./common";
 import { drawSponsorMarks, hasMarks, type SponsorMarks } from "./sponsors";
 import { BODY, DISPLAY, PALETTE, fitName, fitSingleLine, fontString, inkOn } from "./text";
 
@@ -55,6 +55,8 @@ export interface CricketResult {
   plainStrip: string;
   fictional: boolean;
   tag: string | null;
+  /** The fan-made demo line, or null/omitted. */
+  notice?: string | null;
 }
 
 export interface CricketSpec {
@@ -82,7 +84,7 @@ function frameFor(spec: CricketSpec): Frame {
   const H = story ? CRICKET_STORY_H : CRICKET_FEED_H;
   const stripH = story ? 140 : 100;
   const r = spec.result;
-  const tags = (r.fictional ? 52 : 0) + (r.tag ? 52 : 0);
+  const tags = (r.notice ? 46 : 0) + (r.fictional ? 52 : 0) + (r.tag ? 52 : 0);
   // Stories keep content inside the platform-safe area (as the football story does).
   const bottom = story ? Math.min(1620, H - stripH) : H - stripH;
   return { H, margin: story ? 72 : 80, top: story ? 270 : 0, stripH, floor: bottom - tags - (r.venue.trim() ? 70 : 24), scale: story ? 1.2 : 1 };
@@ -348,6 +350,5 @@ function drawBottom(ctx: Ctx, spec: CricketSpec, t: Theme, f: Frame, regions: Re
   ctx.textBaseline = "alphabetic";
   regions.push({ field: "sponsorWording", label: "Sponsor", x: 0, y: stripY, w: W, h: f.stripH });
 
-  if (r.fictional) fictionalTag(ctx, t, W / 2, tagBase - 56);
-  if (r.tag) packTag(ctx, t, r.tag, W / 2, tagBase - 56 - (r.fictional ? 52 : 0));
+  tagStack(ctx, t, { notice: r.notice, fictional: r.fictional, pack: r.tag }, W / 2, tagBase - 56, -1, contentW);
 }

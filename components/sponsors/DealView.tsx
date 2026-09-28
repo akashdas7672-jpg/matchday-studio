@@ -24,7 +24,9 @@ export default function DealView({ dealId, onGo }: { dealId: string; onGo: (s: S
   const org = ledger.organisations.find((o) => o.id === deal.orgId);
   const sports = [...new Set(ledger.organisations.filter((o) => o.kind === "team" && o.sport && (o.parentId === org?.id || ledger.organisations.some((c) => c.id === o.parentId && c.parentId === org?.id))).map((o) => o.sport!))];
   const promised = new Set(ledger.deliverables.filter((d) => d.dealId === deal.id).map((d) => d.channel));
-  const suggestions = sports.flatMap((sp) => INVENTORY[sp]).filter((x) => !promised.has(x.channel));
+  // Already promised, by channel or in the promise's own words ("player-of-the-match card"): not suggested again.
+  const promisedWords = ledger.deliverables.filter((d) => d.dealId === deal.id).map((d) => `${d.what} ${d.assetType ?? ""}`.toLowerCase().replace(/[-_]/g, " ")).join(" | ");
+  const suggestions = sports.flatMap((sp) => INVENTORY[sp]).filter((x) => !promised.has(x.channel) && !(x.channel === "player_of_match" && /\bpotm\b|player of the match/.test(promisedWords)));
   const where = (t: Tier) => {
     const on = (["feed", "potm", "season"] as const).filter((k) => PLACEMENT[k][t] !== "none");
     const names = { feed: "result graphics", potm: "player of the match cards", season: "season cards" };
@@ -136,9 +138,13 @@ export default function DealView({ dealId, onGo }: { dealId: string; onGo: (s: S
           <PromiseRow key={p.deliverable.id} progress={p} />
         ))}
       </ol>
-      <button type="button" className="linkbtn" onClick={() => onGo({ name: "confirm", dealId })}>
-        Add another promise from the contract
-      </button>
+      {deal.contract ? (
+        <button type="button" className="linkbtn" onClick={() => onGo({ name: "confirm", dealId })}>
+          Add another promise from the contract
+        </button>
+      ) : (
+        <p className="work-help">No contract attached: these promises came from the club&apos;s spreadsheet, in its words.</p>
+      )}
 
       {suggestions.length > 0 && (
         <section className="work-section" aria-labelledby={`${uid}-sell`}>

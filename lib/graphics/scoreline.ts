@@ -8,8 +8,7 @@ import {
   type Theme,
   drawCover,
   drawTracked,
-  fictionalTag,
-  packTag,
+  tagStack,
   hexWithAlpha,
   layer,
   piece,
@@ -270,8 +269,7 @@ export function drawScorelineResult(ctx: CanvasRenderingContext2D, spec: Graphic
 
   drawSponsorStrip(ctx, t, brief, stripY, stripH, margin, true, spec.sponsors?.feed);
   regions.push({ field: "sponsorWording", label: "Edit sponsor", x: 0, y: stripY, w: W, h: stripH });
-  if (spec.fictional) fictionalTag(ctx, t, W / 2, stripY - 64);
-  if (spec.pack?.tag) packTag(ctx, t, spec.pack.tag, W / 2, stripY - 64 - (spec.fictional ? 52 : 0));
+  tagStack(ctx, t, { notice: spec.notice, fictional: spec.fictional, pack: spec.pack?.tag }, W / 2, stripY - 64, -1, W - margin * 2);
   ctx.restore();
   return regions;
 }
@@ -325,8 +323,7 @@ export function drawScorelineStory(ctx: CanvasRenderingContext2D, spec: GraphicS
   const stripY = 1540;
   drawSponsorStrip(ctx, t, brief, stripY, stripH, margin, false, spec.sponsors?.story);
   regions.push({ field: "sponsorWording", label: "Edit sponsor", x: 0, y: stripY, w: W, h: stripH });
-  if (spec.fictional) fictionalTag(ctx, t, W / 2, stripY + stripH + 40);
-  if (spec.pack?.tag) packTag(ctx, t, spec.pack.tag, W / 2, stripY + stripH + 40 + (spec.fictional ? 52 : 0));
+  tagStack(ctx, t, { notice: spec.notice, fictional: spec.fictional, pack: spec.pack?.tag }, W / 2, stripY + stripH + 40, 1, W - margin * 2);
   ctx.restore();
   return regions;
 }

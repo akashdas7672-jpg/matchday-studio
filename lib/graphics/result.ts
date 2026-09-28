@@ -5,8 +5,7 @@ import {
   type Region,
   drawCover,
   drawTracked,
-  fictionalTag,
-  packTag,
+  tagStack,
   hexWithAlpha,
   layer,
   piece,
@@ -177,8 +176,7 @@ export function drawResultGraphic(ctx: CanvasRenderingContext2D, spec: GraphicSp
   ctx.textBaseline = "alphabetic";
   regions.push({ field: "sponsorWording", label: "Edit sponsor", x: 0, y: stripY, w: W, h: stripH });
 
-  if (spec.fictional) fictionalTag(ctx, t, W / 2, stripY - 56);
-  if (spec.pack?.tag) packTag(ctx, t, spec.pack.tag, W / 2, stripY - 56 - (spec.fictional ? 52 : 0));
+  tagStack(ctx, t, { notice: spec.notice, fictional: spec.fictional, pack: spec.pack?.tag }, W / 2, stripY - 56, -1, contentW);
   ctx.restore();
   return regions;
 }

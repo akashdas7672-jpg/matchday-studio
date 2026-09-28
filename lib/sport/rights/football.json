@@ -16,6 +16,10 @@
     {
       "id": "fa-awarded",
       "text": "FA Standard Code of Rules, Rule 20(E): a match awarded for failure to fulfil a fixture carries the points \"without the awarding of goals\". Awarded results never add goals to a record or a table."
+    },
+    {
+      "id": "fan-made",
+      "text": "A professional club's results used without the club as the customer (a fan-made demo) carry the line \"Fan-made demo — sponsors and figures are fictional; not affiliated with <club>\" in the app and on every export, and never its crest or logo."
     }
   ],
   "blocked": [],
@@ -25,5 +29,103 @@
     "U9",
     "U10",
     "U11"
+  ],
+  "professionalClubs": [
+    {
+      "name": "Arsenal",
+      "official": "Arsenal FC"
+    },
+    {
+      "name": "Aston Villa",
+      "official": "Aston Villa FC"
+    },
+    {
+      "name": "Bournemouth",
+      "official": "AFC Bournemouth"
+    },
+    {
+      "name": "Brentford",
+      "official": "Brentford FC"
+    },
+    {
+      "name": "Brighton & Hove Albion",
+      "official": "Brighton & Hove Albion FC"
+    },
+    {
+      "name": "Burnley",
+      "official": "Burnley FC"
+    },
+    {
+      "name": "Chelsea",
+      "official": "Chelsea FC"
+    },
+    {
+      "name": "Coventry City",
+      "official": "Coventry City FC"
+    },
+    {
+      "name": "Crystal Palace",
+      "official": "Crystal Palace FC"
+    },
+    {
+      "name": "Everton",
+      "official": "Everton FC"
+    },
+    {
+      "name": "Fulham",
+      "official": "Fulham FC"
+    },
+    {
+      "name": "Ipswich Town",
+      "official": "Ipswich Town FC"
+    },
+    {
+      "name": "Leeds United",
+      "official": "Leeds United FC"
+    },
+    {
+      "name": "Leicester City",
+      "official": "Leicester City FC"
+    },
+    {
+      "name": "Liverpool",
+      "official": "Liverpool FC"
+    },
+    {
+      "name": "Manchester City",
+      "official": "Manchester City FC"
+    },
+    {
+      "name": "Manchester United",
+      "official": "Manchester United FC"
+    },
+    {
+      "name": "Newcastle United",
+      "official": "Newcastle United FC"
+    },
+    {
+      "name": "Nottingham Forest",
+      "official": "Nottingham Forest FC"
+    },
+    {
+      "name": "Southampton",
+      "official": "Southampton FC"
+    },
+    {
+      "name": "Sunderland",
+      "official": "Sunderland AFC"
+    },
+    {
+      "name": "Tottenham Hotspur",
+      "official": "Tottenham Hotspur FC"
+    },
+    {
+      "name": "West Ham United",
+      "official": "West Ham United FC"
+    },
+    {
+      "name": "Wolverhampton Wanderers",
+      "official": "Wolverhampton Wanderers FC"
+    }
   ]
 }

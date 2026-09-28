@@ -2,6 +2,7 @@ import { newId, type RandomBytes } from "./ids";
 import { CHANNEL_NAMES, checkLink, platformFits, PLATFORM_NAMES } from "./links";
 import type { Asset, AssetKind, Deal, Deliverable, Evidence, Ledger, Placement } from "./schema";
 import { DealSchema, LogoSchema, OrganisationSchema, ResultSchema, type Organisation } from "./schema";
+import { fanMadeNotice, noticeFromText, professionalClub } from "../sport/rights";
 import type { z } from "zod";
 import { deliverablesFor, placementState } from "./status";
 
@@ -36,7 +37,7 @@ export function addDeal(l: Ledger, deal: NewDealRecord, clock: Clock = systemClo
 }
 
 /** A line of the contract a person has confirmed. Unconfirmed suggestions never reach the season. */
-export type ConfirmedLine = Omit<Deliverable, "id" | "dealId" | "confirmedAt">;
+export type ConfirmedLine = Omit<Deliverable, "id" | "dealId" | "confirmedAt" | "externalId" | "pace" | "assetType"> & Partial<Pick<Deliverable, "externalId" | "pace" | "assetType">>;
 
 export function confirmDeliverables(l: Ledger, dealId: string, lines: ConfirmedLine[], clock: Clock = systemClock): Result<Deliverable[]> {
   const deal = l.deals.find((d) => d.id === dealId);
@@ -47,7 +48,7 @@ export function confirmDeliverables(l: Ledger, dealId: string, lines: ConfirmedL
     const missing = lines.find((x) => !contract.includes(x.clause.quote.replace(/\s+/g, " ").trim()));
     if (missing) return { ok: false, error: `"${missing.what}" quotes words that aren't in the contract.` };
   }
-  const created = lines.map((x) => ({ ...x, id: idAt("deliverable", clock), dealId, confirmedAt: clock.now() }));
+  const created: Deliverable[] = lines.map((x) => ({ ...x, externalId: x.externalId ?? null, pace: x.pace ?? null, assetType: x.assetType ?? null, id: idAt("deliverable", clock), dealId, confirmedAt: clock.now() }));
   return { ok: true, ledger: { ...l, deliverables: [...l.deliverables, ...created] }, value: created };
 }
 
@@ -76,14 +77,14 @@ export function recordDownload(l: Ledger, made: MadeThing, clock: Clock = system
   const dealSponsor = new Map(l.deals.map((d) => [d.id, d.sponsorId]));
   const placements: Placement[] = deliverablesFor(l, made.clubId, made.matchDate, made.kind)
     .filter((d) => shown.has(dealSponsor.get(d.dealId) ?? ""))
-    .map((d) => ({ id: idAt("placement", clock), assetId: asset.id, deliverableId: d.id, createdAt: clock.now(), note: "" }));
+    .map((d) => ({ id: idAt("placement", clock), assetId: asset.id, deliverableId: d.id, createdAt: clock.now(), note: "", matchDate: null, postRef: null, assetType: null }));
   return { ok: true, ledger: { ...l, assets: [...l.assets, asset], placements: [...l.placements, ...placements] }, value: { asset, placements } };
 }
 
 /** A delivery the app didn't make (an LED board, a programme advert), logged by hand. It still needs a link to count. */
 export function logByHand(l: Ledger, deliverableId: string, note: string, clock: Clock = systemClock): Result<Placement> {
   if (!l.deliverables.some((d) => d.id === deliverableId)) return { ok: false, error: "That promise isn't in the season." };
-  const placement: Placement = { id: idAt("placement", clock), assetId: null, deliverableId, createdAt: clock.now(), note: note.trim().slice(0, 200) };
+  const placement: Placement = { id: idAt("placement", clock), assetId: null, deliverableId, createdAt: clock.now(), note: note.trim().slice(0, 200), matchDate: null, postRef: null, assetType: null };
   return { ok: true, ledger: { ...l, placements: [...l.placements, placement] }, value: placement };
 }
 
@@ -116,6 +117,12 @@ export function recordLink(l: Ledger, placementIds: string[], rawUrl: string, po
 
 /* ---------------- Proven: a named person checked it ---------------- */
 
+/** The thing a link is for: the file made, or one imported post (which may count toward several promises). */
+export function thingOf(l: Ledger, e: Evidence): string {
+  const p = l.placements.find((x) => x.id === e.placementId);
+  return p?.assetId ?? (p?.postRef ? `post:${p.postRef}` : e.placementId);
+}
+
 /**
  * Confirms or turns down a link (and the same link recorded for the thing's
  * other promises). Only a named person can do it, and only once per link:
@@ -127,7 +134,7 @@ export function reviewLink(l: Ledger, evidenceId: string, decision: "confirmed" 
   const target = l.evidence.find((e) => e.id === evidenceId);
   if (!target) return { ok: false, error: "That link isn't in the season." };
   if (target.review.status !== "pending") return { ok: false, error: "That link has already been checked." };
-  const assetOf = (e: Evidence) => l.placements.find((p) => p.id === e.placementId)?.assetId ?? e.placementId;
+  const assetOf = (e: Evidence) => thingOf(l, e);
   const group = l.evidence.filter((e) => e.review.status === "pending" && e.url === target.url && assetOf(e) === assetOf(target));
   const at = clock.now();
   const reviewed = new Set(group.map((e) => e.id));
@@ -139,6 +146,20 @@ export function reviewLink(l: Ledger, evidenceId: string, decision: "confirmed" 
 
 export function setResult(l: Ledger, dealId: string, result: Deal["result"]): Ledger {
   return { ...l, deals: l.deals.map((d) => (d.id === dealId ? { ...d, result } : d)) };
+}
+
+/**
+ * Marks the season as a fan-made demo when what was loaded says so (a
+ * contract or workbook saying "Fan-made demo … not affiliated with X"), or
+ * when a club in it is a professional club that isn't the customer. The
+ * notice then shows in the app and on every export. Already marked: kept.
+ */
+export function detectFanMade(l: Ledger, texts: string[] = []): Ledger {
+  if (l.settings.fanMade) return l;
+  const fromText = texts.map(noticeFromText).find(Boolean) ?? null;
+  const pro = l.organisations.filter((o) => o.kind === "club" && !o.customer).map((o) => professionalClub(o.name)).find(Boolean) ?? null;
+  const notice = fromText ?? (pro ? fanMadeNotice(pro.official) : null);
+  return notice ? { ...l, settings: { ...l.settings, fanMade: notice.slice(0, 200) } } : l;
 }
 
 export function setReviewer(l: Ledger, name: string): Ledger {
@@ -160,12 +181,12 @@ export function addOrganisation(l: Ledger, org: NewOrganisation, clock: Clock = 
   return { ok: true, ledger: { ...l, organisations: [...l.organisations, created] }, value: created };
 }
 
-export function addSponsor(l: Ledger, sponsor: Omit<Ledger["sponsors"][number], "id">, clock: Clock = systemClock): Result<Ledger["sponsors"][number]> {
+export function addSponsor(l: Ledger, sponsor: Omit<Ledger["sponsors"][number], "id" | "externalId"> & { externalId?: string | null }, clock: Clock = systemClock): Result<Ledger["sponsors"][number]> {
   const name = sponsor.name.trim();
   if (!name) return { ok: false, error: "The sponsor needs a name." };
   const existing = l.sponsors.find((s) => s.name.toLowerCase() === name.toLowerCase());
   if (existing) return { ok: true, ledger: l, value: existing };
-  const created = { ...sponsor, name, id: idAt("sponsor", clock) };
+  const created = { ...sponsor, externalId: sponsor.externalId ?? null, name, id: idAt("sponsor", clock) };
   return { ok: true, ledger: { ...l, sponsors: [...l.sponsors, created] }, value: created };
 }
 
@@ -259,7 +280,7 @@ export function reopenLink(l: Ledger, evidenceId: string): Result<Evidence[]> {
   const target = l.evidence.find((e) => e.id === evidenceId);
   if (!target) return { ok: false, error: "That link isn't in the season." };
   if (target.review.status === "pending") return { ok: false, error: "That link hasn't been checked yet." };
-  const assetOf = (e: Evidence) => l.placements.find((p) => p.id === e.placementId)?.assetId ?? e.placementId;
+  const assetOf = (e: Evidence) => thingOf(l, e);
   const at = target.review.at;
   const group = new Set(l.evidence.filter((e) => e.url === target.url && assetOf(e) === assetOf(target) && e.review.status === target.review.status && e.review.status !== "pending" && e.review.at === at).map((e) => e.id));
   const evidence = l.evidence.map((e) => (group.has(e.id) ? { ...e, review: { status: "pending" as const } } : e));

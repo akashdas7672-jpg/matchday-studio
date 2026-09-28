@@ -1,6 +1,7 @@
 import type { Evidence, Ledger, Placement } from "../ledger/schema";
 import { linksToCheck, placementState, waitingForLinks } from "../ledger/status";
 import type { Platform } from "../ledger/links";
+import { placementLabel } from "./gaps";
 
 /**
  * The two work lists on the Sponsors screen, derived from the season:
@@ -31,7 +32,7 @@ function labelFor(l: Ledger, p: Placement): string {
   const asset = p.assetId ? l.assets.find((a) => a.id === p.assetId) : null;
   if (asset) return `${asset.label} · ${asset.kind === "feed" ? "feed post" : asset.kind === "story" ? "story" : "caption"}`;
   const d = l.deliverables.find((x) => x.id === p.deliverableId);
-  return p.note || d?.what || "Post";
+  return p.postRef ? placementLabel(l, p, d?.what || "Post") : p.note || d?.what || "Post";
 }
 
 export interface CheckItem {
@@ -50,7 +51,7 @@ export function checkList(l: Ledger): CheckItem[] {
   for (const e of linksToCheck(l)) {
     const p = l.placements.find((x) => x.id === e.placementId);
     if (!p) continue;
-    const key = `${e.url}|${p.assetId ?? p.id}`;
+    const key = `${e.url}|${p.assetId ?? (p.postRef ? `post:${p.postRef}` : p.id)}`;
     const g = groups.get(key) ?? { first: e, placements: [] };
     g.placements.push(p);
     groups.set(key, g);

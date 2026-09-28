@@ -8,6 +8,8 @@ export function buildCopyPackText(
   copy: PackCopy,
   edited: boolean,
   currentCheckProblems: string[] = [],
+  /** A fan-made demo's notice: it leads the file and follows the caption. */
+  notice: string | null = null,
 ): string {
   const source =
     pack.source === "live-ai"
@@ -24,6 +26,7 @@ export function buildCopyPackText(
         : "Automatic checks on your edited text: passed (they compare numbers, quotes, statistics words and spelling with your facts; passing does not confirm the copy is true)"
       : "Automatic checks: passed (passing does not confirm the copy is true)",
     brief.demo ? "NOTE: This pack uses FICTIONAL example data (Riverside Athletic). No real people, clubs, sponsors or results." : "",
+    notice ? `NOTE: ${notice}.` : "",
     "",
     "FACTS (as checked)",
     "------------------",
@@ -36,7 +39,7 @@ export function buildCopyPackText(
     "",
     "CAPTION",
     "-------",
-    copy.caption,
+    notice ? `${copy.caption}\n\n${notice}` : copy.caption,
     "",
     "VOICEOVER SCRIPT (~30s)",
     "-----------------------",

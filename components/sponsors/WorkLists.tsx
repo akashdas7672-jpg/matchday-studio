@@ -48,7 +48,8 @@ export default function WorkLists() {
   const [last, setLast] = useState<{ evidenceId: string; label: string; decision: "confirmed" | "rejected" } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const reviewer = ledger.settings.reviewerName;
-  const demo = ledger.settings.demo;
+  // The example's links, and a fan-made demo's, are made up: never clickable.
+  const demo = ledger.settings.demo || Boolean(ledger.settings.fanMade);
 
   if (!checks.length && !waits.length && !last) return null;
 
