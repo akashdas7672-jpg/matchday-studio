@@ -20,6 +20,8 @@ The screen shows one next step at a time (Make my post → Next: write the post 
 
 AI is used for **copy only**. Scores, dates, names and sponsor spelling are tied to the validated inputs and checked after generation.
 
+**New here, or on a new machine?** Start with [HANDOFF.md](HANDOFF.md) (state, decisions, the demo script, open items, gotchas) and [CLAUDE.md](CLAUDE.md) (standing rules). Sources for the rules the app follows are in [docs/RESEARCH.md](docs/RESEARCH.md).
+
 ---
 
 ## Run it
@@ -36,8 +38,9 @@ Other commands:
 ```bash
 npm run typecheck   # tsc --noEmit
 npm test            # vitest
-npm run build       # production build
+npm run build       # production build (stop the dev server first: both use .next)
 npm start           # serve the production build
+node scripts/record/walkthrough.mjs fan-demo   # record a walkthrough (needs the dev server, Chrome, ffmpeg)
 ```
 
 ## Enable Live AI
@@ -295,7 +298,11 @@ lib/
   server/                Server-only: Play-Cricket clubs and tokens from the environment, file cache
   season/                Drafts and readers' shared parts, review actions, the pack planner, summary page, ZIP writer
   i18n/                  Locale catalog for every generated word
-tests/                   vitest suite
+tests/                   vitest suite (fixtures include the fan-made demo pack and a mock Play-Cricket server)
+scripts/
+  check-client-bundle.mjs  Proves no Play-Cricket token reaches the browser (after a build with a canary token)
+  record/                  Walkthrough recorder: headless Chrome + ffmpeg, five scenarios, videos to recordings/
+docs/RESEARCH.md         Rules, providers and terms the app relies on, with sources
 ```
 
 ## Tested scenarios

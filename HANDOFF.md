@@ -1,122 +1,182 @@
-# Matchday Studio: handoff brief for review
+# Matchday Studio: handoff
 
-Prepared 23 September 2026, updated the same day after the simplification pass. Status: local MVP, not deployed, no real users yet. Built between 9 and 23 September 2026 in four passes (build, repair, redesign, simplification). The code is in git: `550da47` is the pre-simplification snapshot. Where I say "verified", the README's "What was tested, and how" section has the specifics.
+Updated 13 October 2026. Read this, then `CLAUDE.md` (standing rules), then `README.md` (how everything works). Status: a local MVP. Not deployed, no accounts, no real users yet. All code, tests, demo data and docs are in git; nothing in this file depends on chat history.
 
-## Update, 26 September 2026: the sponsor loop
+## 1. Start on a new machine
 
-Matchday Studio is now one loop: **contract → content → proof → renewal**. It has a second area, **Sponsors**, and the plan is in `PLAN.md`.
+```bash
+git clone https://github.com/akashdas-dasnogood/matchday-studio.git
+cd matchday-studio
+npm ci                       # exact versions from package-lock.json
+npm run dev                  # http://localhost:3000
+npm test && npm run typecheck
+```
 
-- **The season.** Deals, promises, what was made, live links and who checked them are kept in IndexedDB on the device. Export and import move it as a versioned season file.
-- **Contracts.** Promises are drawn from the contract, word for word, and a person confirms each one.
-- **Content.** Every Matchday download is recorded against the promises it counts towards. Graphics add partner sponsors and logos from the deals.
-- **Proof.** A pasted live link (never fetched) plus a named person's one-tap check proves each post.
-- **Renewal.** A per-sponsor report as of a date exports as self-contained HTML and Markdown.
-- **Reused code.** The status calculation, report and claim-checks were ported from Sponsor Proof, and contract chunking, quote validation and the injection scan from Club Desk. Their tests came too.
-- **Verification.** 354 tests pass, typecheck and build are clean, and the full loop was recorded on the example season.
-- **Control counts.** Every Matchday screen has +1 control (the Sponsors link). The "Posted it?" prompt adds +1 after a download that counts for a sponsor.
-- **Untested:** the two new AI paths (promise suggestions, report summary) have never run against a real key.
+- Built and tested with **Node 24.17 / npm 11.13** on macOS. Next.js 15 needs Node 18.18 or newer.
+- **No environment variables are needed** for anything except two optional paths, both in `.env.example`: `ANTHROPIC_API_KEY` (AI copy, promise suggestions and report summary, billed to the key's owner) and `PLAY_CRICKET_*` (a club's own token). Put them in `.env.local`, which git ignores. Neither exists today.
+- **To re-record the walkthroughs** you also need Google Chrome and ffmpeg: start the dev server, then `node scripts/record/walkthrough.mjs <fan-demo|example|scratch|football-pack|cricket-pack>`. Videos land in `recordings/` (git-ignored).
+- The data lives in the browser (IndexedDB, per origin). A new machine starts empty: use **Load the example season** or the fan-made demo files (section 5).
 
-Everything below is the 23 September brief, unchanged.
+## 2. What it is now
 
-## 1. The problem and who it is for
+One app, two areas.
 
-A volunteer running social media for a grassroots football club has, after every match, the same forty-minute chore: turn a handful of facts (score, scorers, venue, next fixture, sponsor) into a result graphic, a story graphic, a caption, a short voiceover script and a "come to the next game" line. They usually do it on a phone, late, with no design skills, and they get it wrong in embarrassing ways: wrong score on the graphic, misspelt sponsor, a scorer credited who did not score.
+- **Matchday:** one match in, a checked publishing pack out: feed graphic (1080×1350), story (1080×1920), caption, voiceover script, next-game post. Deterministic canvas graphics in two styles (Classic, Scoreline); template copy by default, AI copy only with a key, always fact-checked.
+- **Season** (header link): three sections.
+  - **Results:** the season's results, read from what the club already has, through one review step.
+  - **Sponsors:** what each sponsor was promised, what they got and who checked it.
+  - **Pack:** one button for any date range: a ZIP of every unposted result graphic, player-of-the-match and season cards, captions, sponsor tallies and a one-page committee summary.
 
-Matchday Studio turns a **checked** set of facts into that five-item publishing pack. The design bet is that the risky part is not the design, it is the facts. So the tool forces a review step, draws the graphics deterministically from the validated inputs, and lets AI write prose only, with the prose checked back against the facts before it is shown.
+What is built, by area:
 
-It is single-user, single-session and local. It is not a scheduling tool, a CMS or a social client.
+- **Football engine.** Inputs: paste a season, one sentence, or a league secretary's CSV. Result types: win/draw/loss, postponed, abandoned, awarded/walkover, with own goals and penalties. Season memory: record, form, streaks, scorers, assists, clean sheets, and milestones (hat-trick, 10th goal, first for the club). League tables only from complete results, using FA Standard Code rules. Juniors: names and individual stats only with consent; FA U7–U11 results never published.
+- **Cricket engine.** Inputs:
+  - Play-Cricket (server-side, the club's own token, documented endpoints only, throttled and cached);
+  - paste, one sentence ("Won by 5 wickets chasing 187…"), or a scorecard form.
 
-## 2. What is built and working, versus stubbed or planned
+  Totals are written 187/6; 6/187 is flagged "Check this". Result types: won by runs/wickets, tie, draw, no result, abandoned, conceded, DLS. Batting and bowling stats handle not-outs. Milestones: 50, 100, five-for, hat-trick. Graphics in feed and story, Classic and Scoreline, with the same build animation. No cricket league table (bonus points vary by league).
+- **Sponsor loop:** contract → content → proof → renewal.
+  - Promises are drawn from the contract word for word, and a person confirms each one.
+  - Every graphic downloaded is recorded against the promises it counts towards.
+  - A pasted live link (never fetched) is proof once a named person checks it.
+  - Each sponsor gets a report as of a date (self-contained HTML and Markdown).
+  - Deals have tiers (title, powered by, associate, official partner), with placement rules per kind of graphic, plus per-sport suggestions of what else to sell.
+- **Spreadsheet import** (Sponsors › Import from spreadsheet, .xlsx or one .csv per sheet). It reads the Sponsors, Deliverables, Posts and Outcomes sheets by their exact names.
+  - A post counts toward a promise only if its `deliverables_covered` lists it, and is proven only with `checked_by`.
+  - A contract's promises are matched by clause number, never duplicated.
+  - Before anything is added, a summary shows rows read, added, matched and skipped, and why.
+  - Promises paced "per match" list every match with no post that counts.
+- **Fan-made demo (Arsenal 2026/27).** Real results from the paste file, fictional sponsors (Halden Bank, Voltrix EV, Stride Health, Maple & Rye Coffee).
+  - The line "Fan-made demo — sponsors and figures are fictional; not affiliated with Arsenal FC" shows under the header and on every export.
+  - Links are shown as made up. No crests or club logos anywhere.
+  - Files: `tests/fixtures/fan-demo/`.
+- **Built-in fictional example** (Load the example season): Riverside Athletic (football, sponsor loop with eight matchdays of posts at every stage) and Riverside CC 1st XI (a full 18-match 2026 cricket season as Play-Cricket-shaped data).
 
-### Working (verified in a browser)
+**Verified on 13 October 2026:**
+- Typecheck clean; 507 tests passing; production build green.
+- Bundle check: a build made with a canary Play-Cricket token, then `npm run check:bundle`, finds no token in anything the browser loads.
+- All five walkthroughs recorded with `scripts/record/walkthrough.mjs`; the pack ZIPs pass `unzip -t`.
 
-- **Full flow without AI:** enter match details → images update live → check the facts → write the post from built-in templates → edit → download. No API key needed. One primary button per step: Make my post → Next: write the post → Write the post → Download.
-- **Two graphics** drawn on canvas at export size (1080×1350 result, 1080×1920 story). Preview and downloaded PNG are the same pixels; I decoded the exported bytes to confirm dimensions and content. Deterministic layouts, long names wrap to two lines, optional photo composition with consent gate, club colours applied to artwork only.
-- **Template-written text** (caption, voiceover script, next game post) from deterministic templates that respond to every input.
-- **Pre-generation checks:** final-score contradictions block; in-game scores ("1-0 down at half-time") pass; impossible scores block; dates and clock times are masked so they are never read as scores; instruction-like text in notes is flagged and always treated as data; real calendar-date validation (30 February is rejected).
-- **Post-writing fact checks** (`lib/factGuard.ts`) on both template and AI text: reject numbers not in the match details, quotations, statistics vocabulary, reversed or missing scoreline, misspelt or unapproved sponsor, altered names.
-- **Caption editor** with a read-aloud time estimate. Warnings appear only when the current text has a problem. "Edited by you", Undo my edits and Show the original version appear only after an edit. A note appears if the match details change after writing, and the review step warns before rewriting replaces edits.
-- **Download dialog** for the feed image, story image and a text file, disabled until fonts have settled and both canvases have rendered. The text file records how it was written, whether it was edited and what the checks found.
-- **Privacy controls:** photo never leaves the browser, API disclosure before live generation, nothing logged server-side except error codes, no posting anywhere.
-- **Simple, responsive UI** at 375, 768 and 1440: the form is hidden on the start screen, form groups open one at a time, fact problems appear inside the row they concern, plain-English labels, keyboard focus, 44px touch targets, skip link. No decorative animation.
-- **Describe your match** (added 23 Sept, evening): one or two typed sentences fill the form deterministically; blanks and anything interpreted are highlighted; Check the facts is unchanged. See the README for what it reads and what it leaves blank.
-- **Design pass "Floodlit"** (23 Sept, evening): night workspace with paper documents, scoreboard header, split start screen with the live example, a second graphic style (Scoreline, now the default) behind a Style toggle, a 600ms build animation after Make my post, phone-first bottom bar and bottom sheet, designed loading/error/success states. Classic exports are proven unchanged by a draw-call trace snapshot. See DESIGN.md.
-- **Tooling:** typecheck clean, 130 vitest tests passing, production build compiles.
+## 3. Decisions, and why
 
-### Built but never exercised end to end
+| Decision | Why |
+|---|---|
+| Facts first: a review step before anything is written or counted | The risk for volunteers is a wrong score or sponsor, not the design. |
+| Graphics are deterministic canvas renderers, guarded by draw-call snapshots | The same facts always give the same pixels; any change to exported pixels fails a test. |
+| AI writes prose only, never facts, and its output is checked back against the facts | Invented numbers or names are the failure that matters. Live AI has never been run (section 6). |
+| The season is one Zod-validated document in IndexedDB, with a versioned season file and migrations | No server or accounts yet; the file moves a season between devices; ids are prefixed ULIDs, so records can move to a server later. |
+| Stages are derived, never typed: promised → made → posted (a live link) → checked (a named person) | Nothing counts as delivered without a checkable link and a name. |
+| No scraping. Football results come from paste, sentence or CSV | FA Full-Time has no API and the FA acts against scraping. |
+| Play-Cricket: documented endpoints only, the club's own token, server-side, throttled ≥1.1 s, cached, a scorecard re-fetched only when `last_updated` changes, stop on 429 | The ECB doesn't onboard start-ups, reserves the right to limit and revokes irregular use; tokens must never reach the browser. |
+| Blanks stay blank and are flagged ("Check this" / "Missing") | Never guess. A DLS margin, a hat-trick or a missing total is never computed. |
+| League tables only from complete results; no cricket tables | One club's results can't make a table; cricket bonus points differ per league. |
+| A sport is set per team, never per match; sports are adapters (`lib/sport/registry.ts`) | Matchday stays simple; kabaddi (stage 2) is a new adapter. |
+| Every generated word comes from a locale catalog (`lib/i18n/en-GB.ts`) | Another language is a new catalog; a pseudo-locale test catches anything that bypasses it. |
+| Rights rulebook per sport (`lib/sport/rights`) | Graphics from data only; no broadcast footage; league and governing-body marks only with written permission; a club's marks only when it's the customer; F1 and WWE hard-blocked. |
+| Catch-ups say "posted now" on the graphic and in the caption | A graphic made weeks later shouldn't pass as made on the day. |
+| Spreadsheet import matches the workbook's exact sheet and column names | A predictable template for clubs; anything that doesn't match is reported, not guessed. |
+| read-excel-file for .xlsx (about 15.5 KB gzipped, loaded only when an .xlsx is chosen) | SheetJS's npm build is 7× larger with published advisories; ExcelJS is larger still. |
+| A fan-made notice, triggered by a professional club that isn't the customer or by files that say so | A real club's results with fictional sponsors must never look official. |
+| Off-season, the Results and Pack screens open on the latest season that has results | Otherwise a cricket club sees an empty "2027" from October to March. |
 
-- **Live AI mode.** The server adapter, structured-output schema, error mapping (auth, rate limit, model not found, network, refusal, truncation, schema mismatch) and the UI states for all of them exist and are unit-level sound. **No request has ever been made with a real API key.** The default model ID (`claude-opus-5`) was checked against the official models page on 9 September. Treat live mode as untested until one paid call has been run.
+## 4. The 60-second demo (fan-made demo pack)
 
-### Not built
+Use a fresh browser profile or a private window (the season is per browser), with the dev server running and the three files in `tests/fixtures/fan-demo/` to hand. The recorded version is `node scripts/record/walkthrough.mjs fan-demo`.
 
-- Persistence of any kind. Reloading loses everything by design.
-- Accounts, multi-user, sharing.
-- Posting or scheduling to any platform.
-- Alternative layouts or templates per graphic (one composition family each, plus a photo variant).
-- Any language other than British English.
-- Automated browser tests. All browser verification was scripted ad hoc during development and the scripts were deleted; only the unit suite is in the repo.
-
-## 3. Tech stack and dependencies
-
-| Layer | Choice | Notes |
+| Time | Do | Say |
 |---|---|---|
-| Framework | Next.js 15 (App Router), React 19, TypeScript 5 | One client page plus two API routes. |
-| Validation | Zod 4 | Shared schemas for the brief, the copy pack and API responses. |
-| Graphics | Canvas 2D, hand-written layout engine | No image libraries. Fonts: Barlow Condensed and Instrument Sans from Google Fonts with system fallbacks. |
-| UI primitives | Radix (Tabs, Dialog, FocusScope) with hand-written CSS | No component framework, no Tailwind, no animation library. |
-| Removed on 23 Sept | Two Rare UI components, Tailwind v4, Motion, `clsx`, `tailwind-merge`, Radix ToggleGroup | Taken out in the simplification pass as decorative. First-load JS went from 233 kB to 167 kB. |
-| Tests | Vitest | Unit and logic only. |
-| Design guidance | `taste-skill` and `redesign-skill` (MIT) in `.claude/skills` | Markdown only, used during development, no runtime effect. |
+| 0:00 | **Season**: Club "Arsenal", League "Premier League", Team "First Team", then **Start the season**. | "The fan-made line appears straight away and follows every export." |
+| 0:06 | **Add results**, paste the text from `arsenal-results-paste.txt`, then **Read the results**. | "Five results, nothing to check, names intact." |
+| 0:14 | Confirmed by: your name, then **Confirm 5 results**. Open **Graphic** on Arsenal 3–0 Coventry City. | "Every result is a graphic, built from the data." |
+| 0:22 | **Sponsors**, then **Add a deal**: Halden Bank, 1 Aug 2026 to 31 May 2027. Upload `halden-bank-contract-DEMO.txt`, then **Next: what was promised**. | "It finds the three promises in the contract: 2.1, 2.2, 2.3." |
+| 0:30 | Tick all three, then **Add 3 promises**. | |
+| 0:34 | **← Sponsors**, then **Import from spreadsheet**. Choose `arsenal-demo-2026-27.xlsx`. | "Every row accounted for; Halden is matched to its contract, not duplicated." |
+| 0:40 | **Add to the season**. Scroll to **Gaps** and **Links to check**. | "Brighton went out without Halden's logo, so it doesn't count. Sunderland's player-of-the-match card was never posted. Brighton's posts aren't checked yet." |
+| 0:50 | Open **Halden Bank**. | "Five due, four posted: one behind, and here's why." |
+| 0:55 | **Share the report**, then **Download report**. | "The sponsor gets every post, who checked it, and the gaps." |
 
-**Paid or external services**
+Shorter demos:
+- **Sponsor loop in 30 s** (`walkthrough.mjs example`): Sponsors › **Load the example season** → **Confirm** one link under Links to check → open **Bramley's Bakery** → **Share the report**.
+- **Cricket** (`walkthrough.mjs cricket-pack`): Load the example season → switch the team to Riverside CC 1st XI → Add results › From Play-Cricket › the fictional example data → **Graphic** on any result → **Pack** › **Rebuild the 2026 season**.
+- **Matchday alone**: `DEMO.md`.
 
-- **Anthropic API** for live copy only. Billed to whoever's key is in `ANTHROPIC_API_KEY`. Separate from any Claude subscription. Not required for anything else.
-- **Google Fonts** at runtime. Offline, the fallback stack renders and the graphics look slightly different.
-- No database, no analytics, no other external calls. Nothing is scraped.
+## 5. Demo data
 
-**Data sources:** only what the user types or uploads. The fictional Riverside Athletic example is hard-coded and labelled fictional in the UI, the copy pack and on the graphics themselves.
+- **Fan-made demo pack** (`tests/fixtures/fan-demo/`, supplied by the owner):
+  - `arsenal-results-paste.txt`: five Premier League results to 19 Sep 2026.
+  - `halden-bank-contract-DEMO.txt`: a fictional contract with three promises.
+  - `arsenal-demo-2026-27.xlsx`: four fictional sponsors, nine deliverables, 22 posts, four outcomes, with deliberate gaps:
+    - Brighton's result graphic posted without Halden's logo;
+    - no Sunderland POTM card;
+    - the Chelsea POTM caption missing its tag;
+    - the Brighton-week posts unchecked.
+  - `tests/season/fanDemo.ts` replays the same steps as pure actions.
+- **Built-in example**: `lib/demo/season.ts` (`buildDemoSeason` is the sponsor-loop example the older tests pin; `buildExampleSeasons` adds the cricket club and is what the app loads), `lib/demo/football.ts`, `lib/demo/cricket.ts` (seeded, consistent scorecards).
+- **Bramley's Bakery contract**: `public/demo/bramleys-bakery-sponsorship-2026-27.txt`.
 
-## 4. The core user flow
+## 6. Open items
 
-1. **Open the app.** A headline, a **Your club** field, a **What happened?** box, **Make my post** (primary), and links to **Fill in the details myself** or **See an example**. The form stays hidden until you choose. `/?example=1` deep-links to the example for recordings.
-2. **Fill in Match details.** Four groups (Result, What happened, Next game, and the optional Sponsor, colours & photo), one open at a time with "Next: …" links between them. The feed image redraws as you type. While details are missing, placeholders are drawn and a small note says so. Clicking part of the image opens the matching field.
-3. **Look at Feed post and Story** in the tabs. Same match, recomposed for each format. On desktop, an Actual size toggle shows the image at 100%.
-4. **Press Next: write the post.** If details are missing you get a list with links to each field. Otherwise **Check the facts**: a table of exactly what the post will be written from. Any contradiction appears in the row it concerns, and a blocking one disables writing. Then tick "These facts are correct."
-5. **Choose how it is written.** Templates by default. If an API key is configured, a small "Write with AI instead of templates" checkbox appears, with a one-line billing note and a "What is sent" disclosure.
-6. **Press Write the post.** Templates or AI produce the caption, voiceover script and next game post. Either way the text passes the length and fact checks, or it is rejected with a plain-English message.
-7. **Edit.** Warnings appear only if the edited text has a problem. Undo my edits returns to the checked version.
-8. **Press Download.** Feed image (1080 × 1350), story image (1080 × 1920), text file, or copy text. Files are saved to the device; nothing is posted.
+1. **Play-Cricket written consent is pending; no real club token until then.** The general terms forbid commercial use "(including to provide services to any third party)", integration with other software and automated access without written consent. The club's own API agreement wasn't available to read. Get written confirmation (the club's agreement, or the ECB help desk) that we may fetch and use the club's data on its behalf. The connector has only run against the mock server in `tests/season/playCricketMock.ts`. Setup steps for a club are in the README (Play-Cricket section).
+2. **Live AI has never run with a real key** (copy, promise suggestions, report summary). Expect a round of prompt and fact-check tuning. Ask before running it: it's billed.
+3. **No real volunteer or club has used it.** The five-second goal was judged from control counts and screenshots.
+4. **Not deployed; one device per season.** No accounts or sharing; the season file is the only way to move data.
+5. **`npm audit`: two advisories in Next.js's bundled postcss.** The fix is a major Next upgrade, so it needs a decision (and never `npm audit fix --force`).
+6. **Fonts load from Google at runtime.** Offline, the graphics fall back and look slightly different. Self-hosting would remove that.
+7. **Cricket gaps:** no league table, no DLS margin from Play-Cricket, and two-innings (declaration) matches are only modelled, not exercised.
+8. **Small UI edges:**
+   - Matchday's renderer labels (FULL TIME, WIN) are still in code rather than the catalog.
+   - Before any sponsor exists, a fan-made graphic's strip says "GRASSROOTS FOOTBALL".
+   - There's no button to clear the fan-made notice short of deleting the season.
+9. **The professional-clubs list** (`lib/sport/rights/football.json`) is a hand-kept heuristic for the fan-made notice; extend it as needed.
+10. **Kabaddi** is stage 2: a new adapter, rules file and match-schema branch.
 
-**Start over** (top bar on desktop, bottom of the form on mobile) asks "Clear everything?" in place and clears the details, photo, consent and text together.
+## 7. Gotchas
 
-## 5. Biggest risks and unknowns
+- **The season is per browser origin.** `localhost:3000`, `127.0.0.1:3000` and `[::1]:3000` are three separate seasons. The in-app browser's `localhost:3000` still holds early test data, so demo from a fresh profile or private window.
+- **Stop the dev server before `npm run build`.** Both write `.next`. Stop it with Ctrl-C or the tool that started it, never by process name.
+- **Next dev warns about cross-origin requests** when opened as `127.0.0.1` or `[::1]` (`allowedDevOrigins`). It still works; it's a warning.
+- **Dates matter.** Pack contents (catch-up tags, date ranges, "finished season") depend on today's date, and the demo data is fixed in 2026. Tests pin `today`; the app uses the real date.
+- **Snapshots are deliberate.** `tests/**/__snapshots__` hold draw-call traces. Changing a renderer means updating them on purpose, and only when the pixels should change.
+- **New ledger fields** must be optional with defaults (still `LEDGER_VERSION` 2). A breaking change needs a migration in `lib/ledger/migrate.ts` and a fixture test (`tests/ledger/fixtures/season-v1.json` shows how).
+- **Two example builders.** Older tests assert `buildDemoSeason()` has exactly two sponsors; the app loads `buildExampleSeasons()`.
+- **Recordings scroll the content area, not the page.** `scrollIntoView` also scrolls the app frame and hides the header; the recorder's `__into` helper avoids that.
+- **Temporary folders get wiped.** The first recordings and research notes lived in a temporary folder and were lost. Keep anything that matters in the repo (`docs/`, `scripts/`) or `recordings/`.
+- **The .xlsx reader is a separate lazy chunk.** If it ever shows up in the first-load JS, the dynamic import in `components/sponsors/ImportSheet.tsx` was broken.
+- **Instagram story links** (`instagram.com/stories/<account>/<id>/`) count as single posts; highlights and profiles don't.
+- **The Play-Cricket throttle test** times when each request is sent, not when it arrives (arrival includes network jitter). The connector's clock has 1 ms resolution, hence the 28 ms tolerance on a 30 ms gap.
 
-1. **Live mode has never run.** This is the single largest unknown. The prompt, structured-output call, error mapping and the guard's tolerance for real model output are all untested against a live response. Expect at least one round of prompt and guard tuning once a key is available; the guard may reject good output (for example, a legitimate paraphrase that introduces a number like "three" spelled out is fine, but "first" and "second" are not digits and pass; a model writing "90 minutes" would be rejected because 90 is not in the brief).
-2. **The fact checks are heuristic and easy to over-trust.** It catches invented digits, quotes, stats words and misspellings. It cannot detect a false claim written with words already in the brief; a test documents that swapping the scorer's name passes. The editor says "Read it through before you post. Automatic checks can miss mistakes." A reviewer should decide whether that wording is strong enough for volunteers, especially now that nothing is shown when the checks pass.
-3. **The score-context check is regex over nearby words.** It is right on every case I tested, including tricky date/time strings, but unusual phrasing will produce false warnings or, less likely, miss a final-score claim. It never lets an impossible score through.
-4. **Font dependence.** Graphics depend on Google Fonts loading. The Download dialog waits for fonts to settle but will export with fallbacks if they fail, and says so. Self-hosting the fonts would remove the dependency.
-5. **Canvas text measurement varies by browser.** Layout is deterministic per browser, not across browsers. Two people on different browsers could export slightly different line breaks for very long names. Tested only in Chromium.
-6. **Third-party registry components are a trap.** When Rare UI was briefly added, the shadcn CLI corrupted one component's SVG attributes and swapped in an unexpected `cn` package. Those components are gone, but anyone re-adding registry components must diff them against the source JSON.
-7. **No persistence means no recovery.** A dropped tab loses the pack. Acceptable for an MVP, likely the first complaint from a real volunteer.
-8. **Photo handling is trust-based.** The consent checkbox is a declaration, not verification. There is no image moderation.
-9. **No end-to-end tests in the repo.** The browser flows, including the simplified UI, were verified by scripted sessions that are not checked in, so regressions in the UI wiring would only be caught by hand.
-10. **The simplified UI has not been tried by a real volunteer.** The five-second goal was judged by control counts (start screen 30 → 3, main screen 28 → 19) and screenshots, not by user testing.
+## 8. Not in git, and whether it matters
 
-## 6. What I would build next, in order
+| What | Where | Matters? |
+|---|---|---|
+| Installed packages, build output, caches | `node_modules/`, `.next/`, `next-env.d.ts`, `tsconfig.tsbuildinfo` | No: `npm ci` and `npm run build` recreate them. |
+| Walkthrough videos and pack ZIPs | `recordings/` | No: regenerate with `scripts/record/walkthrough.mjs`. Copy them somewhere if you want these exact files. |
+| Secrets | `.env.local` (doesn't exist yet) | Yes, once created: an Anthropic key and club Play-Cricket tokens. Never commit; recreate on each machine from `.env.example`. |
+| Play-Cricket cache | `.cache/play-cricket/` (doesn't exist yet) | No: match data only, refetched as needed. |
+| Seasons entered in the app | Browser IndexedDB, per origin | Only if real club data is entered: use **Export season file** to move it. Today it's demo data, all reproducible. |
+| Chat history and Claude memory | `~/.claude/projects/…` | No: this file, `CLAUDE.md` and `docs/RESEARCH.md` replace it. |
 
-1. **Run live mode with a real key** on the fictional example and on three or four real-looking briefs, then tune the prompt and the guard's number rule (allow spelled-out small numbers and durations that appear in notes as words).
-2. **Watch two or three volunteers use it** on their own match, without help, to test the five-second goal properly.
-3. **Check in a Playwright or puppeteer suite** covering the eight flow steps above, Start over, and PNG dimension and font assertions, so the browser verification is repeatable.
-4. **Local persistence** (IndexedDB) of the brief and pack with an explicit "clear" so a reload is not fatal, keeping the photo session-only.
-5. **Self-host the two font families** and pin the canvas rendering to them.
-6. **A second layout family per graphic** so clubs are not all publishing the same composition, still deterministic and still driven by the same facts.
-7. **Multi-match memory of club identity** (name, colours, sponsor wording) so the volunteer types it once.
-8. Only after all of that, and only with the club's explicit consent flow designed: export to a scheduling tool. Direct posting stays out.
+## 9. Where to look
 
-## Where to look
+- `app/page.tsx` (Matchday and the area switch); `app/api/` (generate, status, contract, summary, play-cricket).
+- `components/season/`: Results, Add results (including the cricket sources), Review, Pack, previews.
+- `components/sponsors/`: Sponsors home, deal, promises, import, report.
+- `lib/sport/`: adapters for football and cricket, calendar, sponsorship tiers, the rights rulebook.
+- `lib/season/`: drafts, the review step, the pack planner, the summary, the ZIP writer.
+- `lib/ledger/`: schema, actions, derived stages, storage, migrations, links.
+- `lib/sponsors/`: report, gaps and pacing, spreadsheet import, work lists.
+- `lib/graphics/`: renderers (result, story, scoreline, cards, cricket); `lib/i18n/` (the catalog).
+- `lib/server/playCricket.ts` (server-only token handling); `lib/sport/cricket/connector.ts` (throttle and cache).
+- `tests/`: everything asserted, including fixtures and the Play-Cricket mock.
+- `scripts/check-client-bundle.mjs` (token check); `scripts/record/` (walkthrough recorder).
+- `docs/RESEARCH.md`: the rules, providers and terms behind the decisions, with sources.
+- `DESIGN.md` (visual system), `PLAN.md` (the sponsor-loop plan), `DEMO.md` (Matchday-only demo).
 
-- `README.md` for run instructions, the safety model, the simplification before/after counts, the third-party library decisions and the tested-versus-inferred record.
-- `DESIGN.md` for the visual system and tokens.
-- `lib/checks.ts`, `lib/factGuard.ts`, `lib/templates.ts`, `lib/anthropic.ts` for the logic that matters.
-- `tests/` for what is actually asserted.
-- `.env.example` for the two environment variables. No secrets are in the repo.
+## 10. History
+
+| Date | What |
+|---|---|
+| 9–23 Sep 2026 | Matchday MVP: build, repair, the "Floodlit" redesign, simplification; describe-your-match reader. `550da47` is the pre-simplification snapshot. |
+| 26 Sep | Motion pass (eight moments, demo mode). Sponsor loop, steps 1–6 (`53bbd1a`…`5dba1e8`). Season engine: football (`00f7f71`), cricket and Play-Cricket (`79a15cb`). |
+| 28 Sep | Fan-made demo: reader fixes, spreadsheet import, pacing and gaps, fan-made notice (`e68dd12`…`08e06e7`). |
+| 13 Oct | Portability: this handoff, `CLAUDE.md`, `docs/RESEARCH.md`, the walkthrough recorder in the repo, the off-season fix, a steadier throttle test. |
