@@ -9,3 +9,5 @@ next-env.d.ts
 .DS_Store
 # Play-Cricket cache (match data only, never tokens)
 .cache
+# Walkthrough recordings (scripts/record/walkthrough.mjs): large, regenerable
+recordings
