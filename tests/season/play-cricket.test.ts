@@ -48,10 +48,15 @@ describe("the Play-Cricket connector, against a mock Play-Cricket", () => {
   });
 
   it("throttles politely: one request at a time, never closer than the gap", async () => {
-    const c = connector(memoryCache(), 30);
+    // Timed where the connector controls it, when each request is sent; arrival times at the server also
+    // include network jitter (the first request opens the connection), which made this test flaky.
+    const sent: number[] = [];
+    const c = createConnector({ baseUrl: mock.baseUrl, fetch: (u, i) => (sent.push(performance.now()), fetch(u, i)), cache: memoryCache(), minGapMs: 30, summaryTtlMs: 60_000 });
     await Promise.all([c.season(club, DEMO_PC_TEAM_ID, "2026"), c.teams(club)]);
-    const at = mock.requests.map((r) => r.at);
-    for (let i = 1; i < at.length; i++) expect(at[i] - at[i - 1]).toBeGreaterThanOrEqual(28); // timer granularity
+    expect(sent).toHaveLength(19);
+    for (let i = 1; i < sent.length; i++) expect(sent[i] - sent[i - 1]).toBeGreaterThanOrEqual(28); // the connector's clock has 1 ms resolution
+    // One at a time: the server never sees a request before it has finished answering the one before.
+    for (let i = 1; i < mock.requests.length; i++) expect(mock.requests[i].at).toBeGreaterThanOrEqual(mock.requests[i - 1].done!);
   });
 
   it("caches: the summary for a while, and a scorecard until Play-Cricket's last_updated changes", async () => {

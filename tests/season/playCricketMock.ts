@@ -16,7 +16,8 @@ export const MOCK_TOKEN = "mock-token-7f3a9c1e5b";
 export interface MockPlayCricket {
   baseUrl: string;
   data: DemoPlayCricket;
-  requests: Array<{ path: string; query: Record<string, string>; at: number }>;
+  /** When each request arrived, and when its response was finished. */
+  requests: Array<{ path: string; query: Record<string, string>; at: number; done: number | null }>;
   /** Make the next N requests answer 429. */
   limitNext(n: number): void;
   close(): Promise<void>;
@@ -30,10 +31,12 @@ export async function startMockPlayCricket(): Promise<MockPlayCricket> {
     const url = new URL(req.url ?? "/", "http://localhost");
     const query = Object.fromEntries(url.searchParams.entries());
     const path = url.pathname.replace(/^\/api\/v2\//, "");
-    requests.push({ path, query, at: performance.now() });
+    const entry = { path, query, at: performance.now(), done: null as number | null };
+    requests.push(entry);
     const send = (status: number, body: unknown) => {
       res.writeHead(status, { "content-type": "application/json" });
       res.end(JSON.stringify(body));
+      entry.done = performance.now();
     };
     if (limited > 0) {
       limited--;
