@@ -3,7 +3,7 @@ import { buildDemoSeason } from "@/lib/demo/season";
 import { LOCALES, placeholders, withCatalog, type Catalog } from "@/lib/i18n";
 import { EN_GB } from "@/lib/i18n/en-GB";
 import type { FootballMatch } from "@/lib/ledger/schema";
-import { nextRun, seasonLabel, seasonRange, seasonSoFar, weekBefore, inSeason } from "@/lib/sport/calendar";
+import { nextRun, seasonLabel, seasonRange, seasonSoFar, seasonToShow, weekBefore, inSeason } from "@/lib/sport/calendar";
 import { footballResultCaption } from "@/lib/sport/football/captions";
 import { canUseMark, checkText, rulesFor, visibilityFor } from "@/lib/sport/rights";
 import { PLACEMENT, dealTier, INVENTORY } from "@/lib/sport/sponsorship";
@@ -25,6 +25,19 @@ describe("the season calendar", () => {
     expect(nextRun("football", null, "2026-06-10")).toBe("2026-08-03"); // the first Monday a week into the season
     expect(weekBefore("2026-09-28")).toEqual({ from: "2026-09-21", to: "2026-09-27" });
     expect(seasonSoFar("football", "2026-09-26")).toEqual({ from: "2026-08-01", to: "2026-09-26", label: "2026/27" });
+  });
+});
+
+describe("which season a screen opens on", () => {
+  it("the one in progress if it has results; between seasons, the latest one with results", () => {
+    const cricket2026 = ["2026-04-25", "2026-09-05"];
+    expect(seasonToShow("cricket", "2026-06-01", cricket2026)).toBe("2026");
+    // October: the 2026 window is over and 2027 hasn't started, so the finished season shows, not an empty one.
+    expect(seasonToShow("cricket", "2026-10-13", cricket2026)).toBe("2026");
+    expect(seasonToShow("cricket", "2027-04-20", [...cricket2026, "2027-04-18"])).toBe("2027");
+    // Before the first result of a new football season, last season is still the one with results.
+    expect(seasonToShow("football", "2026-08-03", ["2026-05-02"])).toBe("2025/26");
+    expect(seasonToShow("football", "2026-09-26", [])).toBe("2026/27");
   });
 });
 

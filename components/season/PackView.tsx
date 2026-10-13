@@ -6,7 +6,7 @@ import { addDays, localIsoToday } from "@/lib/dates";
 import type { Layout } from "@/lib/graphics/common";
 import { packFileName, planPack, type PackMode } from "@/lib/season/pack";
 import { dateWords, rangeWords } from "@/lib/season/words";
-import { WEEKDAY_NAMES, DEFAULT_WEEKLY_DAY, nextRun, seasonFinished, seasonLabel, seasonRange } from "@/lib/sport/calendar";
+import { WEEKDAY_NAMES, DEFAULT_WEEKLY_DAY, nextRun, seasonFinished, seasonLabel, seasonRange, seasonToShow } from "@/lib/sport/calendar";
 import { currentTeam } from "./ResultsSection";
 import { recordPack, runPack } from "./runPack";
 
@@ -25,7 +25,7 @@ export default function PackView({ onMessage, onResults }: { onMessage: (t: stri
     const own = ledger.matches.filter((m) => m.teamId === current?.team.id).map((m) => seasonLabel(sport, m.date));
     return [...new Set([seasonLabel(sport, today), ...own])].sort().reverse();
   }, [ledger.matches, current?.team.id, sport, today]);
-  const [label, setLabel] = useState(labels[0]);
+  const [label, setLabel] = useState(() => seasonToShow(sport, today, ledger.matches.filter((m) => m.teamId === current?.team.id).map((m) => m.date)));
   const range = seasonRange(sport, label);
   // Finished: the season's window is over, or it's the last month and the last result is a fortnight old.
   const over = (lbl: string) => {

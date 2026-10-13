@@ -12,7 +12,7 @@ import { visibilityFor } from "@/lib/sport/rights";
 import { adapterFor } from "@/lib/sport/registry";
 import { footballSeason } from "@/lib/sport/football/stats";
 import { SPORT_NAMES, OUTCOME_LETTER } from "@/lib/sport/types";
-import { seasonLabel, seasonRange } from "@/lib/sport/calendar";
+import { seasonRange, seasonToShow } from "@/lib/sport/calendar";
 import AddResults, { type Source } from "./AddResults";
 import ResultPreview from "./ResultPreview";
 import ReviewResults from "./ReviewResults";
@@ -60,7 +60,7 @@ function ResultsHome({ team, club, onAdd, onSetup, onPack, onMessage }: { team: 
   const adapter = adapterFor(sport);
   const vis = visibilityFor(team);
   const today = localIsoToday();
-  const label = seasonLabel(sport, today);
+  const label = seasonToShow(sport, today, ledger.matches.filter((m) => m.teamId === team.id).map((m) => m.date));
   const range = seasonRange(sport, label);
   const matches = useMemo(() => ledger.matches.filter((m) => m.teamId === team.id).sort((a, b) => b.date.localeCompare(a.date)), [ledger.matches, team.id]);
   const inSeason = matches.filter((m) => m.date >= range.from && m.date <= range.to);

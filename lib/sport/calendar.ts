@@ -34,6 +34,20 @@ export function seasonLabel(sport: Sport, date: string): string {
   return `${startYear}/${pad((startYear + 1) % 100)}`;
 }
 
+/**
+ * The season a screen opens on: the one in progress if it has any results,
+ * otherwise (between seasons, or before the first result) the latest
+ * season that has results. Off-season, a cricket club sees its finished
+ * season rather than an empty next one.
+ */
+export function seasonToShow(sport: Sport, today: string, matchDates: string[]): string {
+  const now = seasonLabel(sport, today);
+  const r = seasonRange(sport, now);
+  if (matchDates.some((d) => d >= r.from && d <= r.to)) return now;
+  const latest = matchDates.filter((d) => d <= today).sort().at(-1);
+  return latest ? seasonLabel(sport, latest) : now;
+}
+
 /** First and last day of a season, from its label. */
 export function seasonRange(sport: Sport, label: string): { from: string; to: string } {
   const w = SEASON_WINDOWS[sport];
