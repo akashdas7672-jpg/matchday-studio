@@ -5,7 +5,7 @@ Updated 13 October 2026. Read this, then `CLAUDE.md` (standing rules), then `REA
 ## 1. Start on a new machine
 
 ```bash
-git clone https://github.com/akashdas-dasnogood/matchday-studio.git
+git clone https://github.com/akashdas7672-jpg/matchday-studio.git
 cd matchday-studio
 npm ci                       # exact versions from package-lock.json
 npm run dev                  # http://localhost:3000
